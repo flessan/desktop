@@ -529,3 +529,51 @@ fn redact_arg(arg: &str) -> &str {
         arg
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_percentage_progress_lines() {
+        let parsed = parse_git_progress_line("Receiving objects:  72% (144/200)")
+            .expect("a progress update");
+        assert_eq!(parsed.0, "Receiving objects");
+        assert!((parsed.1.expect("fraction") - 0.72).abs() < 1e-6);
+    }
+
+    #[test]
+    fn parses_done_and_non_percentage_lines() {
+        let parsed = parse_git_progress_line("Resolving deltas: 100% (10/10), done.")
+            .expect("a progress update");
+        assert_eq!(parsed.0, "Resolving deltas");
+        assert!((parsed.1.expect("fraction") - 1.0).abs() < 1e-6);
+
+        // A count-only line is indeterminate progress: line kept whole, no fraction.
+        let parsed = parse_git_progress_line("remote: Enumerating objects: 42")
+            .expect("an indeterminate progress update");
+        assert_eq!(parsed.0, "Enumerating objects: 42");
+        assert_eq!(parsed.1, None);
+
+        // Lines without a parseable phase produce nothing.
+        assert!(parse_git_progress_line("error: RPC failed").is_none());
+    }
+
+    #[test]
+    fn percentage_parser_finds_number_after_text() {
+        assert!((parse_percentage("72% (144/200)").unwrap() - 0.72).abs() < 1e-6);
+        assert!(parse_percentage("done.").is_none());
+        assert!(parse_percentage("%").is_none());
+    }
+
+    #[test]
+    fn sensitive_args_are_redacted_from_error_labels() {
+        let label = command_label(&["clone", "https://x-access-token:ghp_secret123@github.com/o/r.git"]);
+        assert!(!label.contains("ghp_secret123"));
+        assert!(label.contains("<redacted>"));
+
+        // A harmless argument is left alone.
+        assert_eq!(redact_arg("main"), "main");
+        assert_eq!(redact_arg("Authorization: basic abc"), "<redacted>");
+    }
+}

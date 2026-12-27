@@ -3,12 +3,14 @@
 
 use std::collections::BTreeSet;
 
+/// Copy text to the system clipboard. On Android the clipboard goes through
+/// Rune's native clipboard integration instead, so this helper is a no-op there.
 pub fn copy_to_clipboard(text: &str) {
     #[cfg(target_os = "macos")]
     let cmd = ("pbcopy", &[][..]);
     #[cfg(target_os = "windows")]
     let cmd = ("clip.exe", &[][..]);
-    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows"), not(target_os = "android")))]
     let cmd = ("wl-copy", &[][..]);
 
     let spawn_copy = |prog: &str, args: &[&str]| -> bool {
@@ -26,6 +28,7 @@ pub fn copy_to_clipboard(text: &str) {
         child.wait().is_ok_and(|st| st.success())
     };
 
+    #[cfg(not(target_os = "android"))]
     if !spawn_copy(cmd.0, cmd.1) {
         #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
         {
@@ -34,18 +37,33 @@ pub fn copy_to_clipboard(text: &str) {
             }
         }
     }
+
+    #[cfg(target_os = "android")]
+    {
+        let _ = text;
+        tracing::warn!("copy_to_clipboard is not supported on Android");
+    }
 }
 
+/// Open a URL in the system browser. On Android Rune routes link opens through
+/// an `Intent.ACTION_VIEW`; spawning a process is not possible, so this is a no-op.
 pub fn open_external_url(url: &str) {
     #[cfg(target_os = "macos")]
     let res = std::process::Command::new("open").arg(url).spawn();
     #[cfg(target_os = "windows")]
     let res = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
-    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows"), not(target_os = "android")))]
     let res = std::process::Command::new("xdg-open").arg(url).spawn();
 
+    #[cfg(not(target_os = "android"))]
     if let Err(err) = res {
         tracing::warn!(%err, "failed to open url");
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        let _ = url;
+        tracing::warn!("open_external_url is not supported on Android");
     }
 }
 use std::path::PathBuf;

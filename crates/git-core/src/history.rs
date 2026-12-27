@@ -456,3 +456,73 @@ fn ago(count: i64, unit: &str) -> String {
     let suffix = if count == 1 { "" } else { "s" };
     format!("{count} {unit}{suffix} ago")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_co_author_trailers() {
+        let body = "Subject line\n\nSome description.\n\nCo-authored-by: Ada Lovelace <ada@example.com>\nCo-authored-by: Grace Hopper <grace@users.noreply.github.com>\n";
+        let authors = parse_co_authors(body);
+        assert_eq!(authors.len(), 2);
+        assert_eq!(authors[0].name, "Ada Lovelace");
+        assert_eq!(authors[0].email, "ada@example.com");
+        assert_eq!(authors[0].username, None);
+        assert_eq!(authors[1].name, "Grace Hopper");
+        assert_eq!(
+            authors[1].username.as_deref(),
+            Some("grace")
+        );
+    }
+
+    #[test]
+    fn ignores_malformed_and_foreign_trailers() {
+        let body = "Signed-off-by: Someone <s@example.com>\nCo-authored-by: <no-name@example.com>\nCo-authored-by: MissingEmail\n";
+        assert!(parse_co_authors(body).is_empty());
+    }
+
+    #[test]
+    fn noreply_plus_addressing_yields_username() {
+        let body = "Co-authored-by: Some One <1234567+octocat@users.noreply.github.com>\n";
+        let authors = parse_co_authors(body);
+        assert_eq!(authors.len(), 1);
+        assert_eq!(authors[0].username.as_deref(), Some("octocat"));
+    }
+
+    #[test]
+    fn relative_timestamp_buckets() {
+        let now = jiff::Timestamp::now().as_second();
+        assert_eq!(format_timestamp(now, false), "just now");
+        assert_eq!(format_timestamp(now - 120, false), "2 minutes ago");
+        assert_eq!(format_timestamp(now - 3 * HOUR, false), "3 hours ago");
+        assert_eq!(format_timestamp(now - DAY, false), "yesterday");
+        assert_eq!(format_timestamp(now - 3 * DAY, false), "3 days ago");
+        assert_eq!(format_timestamp(now - 2 * WEEK, false), "2 weeks ago");
+        // Far past falls back to an absolute date.
+        let old = format_timestamp(now - 400 * DAY, false);
+        assert!(old.contains(','), "expected an absolute date, got {old}");
+    }
+
+    #[test]
+    fn absolute_timestamp_is_stable() {
+        let formatted = format_timestamp(1_790_000_000, true);
+        assert!(!formatted.is_empty());
+        assert!(formatted.contains("2026"), "expected the year, got {formatted}");
+    }
+
+    #[test]
+    fn out_of_range_timestamp_renders_empty() {
+        assert_eq!(format_timestamp(i64::MAX, false), "");
+        assert_eq!(format_timestamp(i64::MIN, true), "");
+    }
+
+    #[test]
+    fn short_sha_detection_requires_hex() {
+        assert!(is_short_sha("8f3a12c"));
+        assert!(is_short_sha("8F3A12C"));
+        assert!(!is_short_sha("8f3a12"));
+        assert!(!is_short_sha("not-a-sha"));
+        assert!(!is_short_sha(""));
+    }
+}

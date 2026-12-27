@@ -6,6 +6,28 @@ on:
   pull_request:
 
 jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: rustfmt
+        run: cargo fmt --all --check
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Linux system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev libdbus-1-dev libfontconfig1-dev libgtk-3-dev libudev-dev libxkbcommon-dev pkg-config
+      - name: Unit and integration tests
+        run: cargo test --workspace --all-targets
+
   check:
     strategy:
       fail-fast: false
@@ -24,3 +46,30 @@ jobs:
           sudo apt-get install -y libasound2-dev libdbus-1-dev libfontconfig1-dev libgtk-3-dev libudev-dev libxkbcommon-dev pkg-config
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable
+          rustup target add x86_64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: android-apk-x86_64
+          cache-on-failure: true
+      - name: Cross-check the Android crate
+        shell: bash
+        run: |
+          set -euo pipefail
+          ndk_bin="${ANDROID_NDK_LATEST_HOME:?}/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          cc_path=$(ls -1 "${ndk_bin}/x86_64-linux-android"*-clang | sort -V | tail -n 1)
+          export CC_x86_64_linux_android="$cc_path"
+          export AR_x86_64_linux_android="${ndk_bin}/llvm-ar"
+          export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$cc_path"
+          cargo check --target x86_64-linux-android -p graft-android
+      - name: Build debug APK
+        shell: bash
+        run: bash scripts/android-run.sh --build-only --abi x86_64

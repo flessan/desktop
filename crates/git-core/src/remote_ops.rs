@@ -71,14 +71,18 @@ pub fn clone_repository(
     })?;
 
     // Authentication rides in the environment, never on argv, so the token cannot leak into
-    // process listings or git error messages. Nothing is written to .git/config.
+    // process listings or git error messages. Nothing is written to .git/config. The header
+    // key is scoped to the clone URL itself (http.<url>.extraHeader), so the token is only
+    // sent to that origin and never to submodule or redirect hosts.
     let header = token
         .filter(|_| url.starts_with("https://"))
         .map(basic_auth_header);
     let mut env: Vec<(&str, &str)> = Vec::new();
+    let header_key;
     if let Some(header) = header.as_deref() {
+        header_key = format!("http.{url}.extraHeader");
         env.push(("GIT_CONFIG_COUNT", "1"));
-        env.push(("GIT_CONFIG_KEY_0", "http.extraHeader"));
+        env.push(("GIT_CONFIG_KEY_0", &header_key));
         env.push(("GIT_CONFIG_VALUE_0", header));
     }
 

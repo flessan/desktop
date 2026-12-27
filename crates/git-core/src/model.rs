@@ -785,3 +785,79 @@ pub struct CommitRequest {
     pub amend: bool,
     pub files: Vec<FileChange>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn all() -> Vec<usize> {
+        vec![0, 1, 2, 3, 4]
+    }
+
+    #[test]
+    fn selection_toggle_normalizes_to_all_and_none() {
+        let mut selection = LineSelection::All;
+        selection.toggle_line(2, &all());
+        assert!(matches!(selection, LineSelection::Partial(_)));
+        assert!(!selection.is_line_selected(2));
+        assert!(selection.is_line_selected(0));
+
+        // Toggling the last line off empties the selection.
+        let mut one = LineSelection::Partial([3].into_iter().collect());
+        one.toggle_line(3, &all());
+        assert!(one.is_none());
+
+        // Toggling the missing line into a complete set becomes All.
+        let mut almost = LineSelection::Partial([0, 1, 2, 3].into_iter().collect());
+        almost.toggle_line(4, &all());
+        assert!(almost.is_all());
+    }
+
+    #[test]
+    fn selection_set_range_adds_and_removes() {
+        let mut selection = LineSelection::None;
+        selection.set_range(&[1, 2, 3], true, &all());
+        assert!(selection.is_line_selected(1));
+        assert!(selection.is_line_selected(3));
+        assert!(!selection.is_line_selected(0));
+
+        selection.set_range(&[2], false, &all());
+        assert!(!selection.is_line_selected(2));
+        assert!(selection.is_line_selected(1));
+    }
+
+    #[test]
+    fn normalize_empty_is_none_full_is_all() {
+        assert!(LineSelection::normalize(BTreeSet::new(), &all()).is_none());
+        let full: BTreeSet<usize> = all().into_iter().collect();
+        assert!(LineSelection::normalize(full, &all()).is_all());
+        // An empty diffable set can never be "All".
+        let one: BTreeSet<usize> = [7].into_iter().collect();
+        assert!(matches!(
+            LineSelection::normalize(one, &[]),
+            LineSelection::Partial(_)
+        ));
+    }
+
+    #[test]
+    fn file_change_name_and_dir_split() {
+        let change = FileChange {
+            path: "apps/desktop/src/main.rs".to_string(),
+            old_path: None,
+            status: FileStatusKind::Modified,
+            staged_status: None,
+            unstaged_status: Some('M'),
+            is_submodule: false,
+            conflict_markers: 0,
+            additions: 1,
+            deletions: 0,
+            selection: LineSelection::All,
+        };
+        assert_eq!(change.file_name(), "main.rs");
+        assert_eq!(change.dir_name(), Some("apps/desktop/src"));
+
+        let root = FileChange { path: "README.md".to_string(), ..change };
+        assert_eq!(root.file_name(), "README.md");
+        assert_eq!(root.dir_name(), None);
+    }
+}

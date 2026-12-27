@@ -701,15 +701,24 @@ mod tests {
     fn parse_tracking_ahead_behind() {
         assert_eq!(
             parse_ahead_behind("[origin/main: ahead 2, behind 3]"),
-            Some(AheadBehind { ahead: 2, behind: 3 })
+            Some(AheadBehind {
+                ahead: 2,
+                behind: 3
+            })
         );
         assert_eq!(
             parse_ahead_behind("[origin/main: ahead 1]"),
-            Some(AheadBehind { ahead: 1, behind: 0 })
+            Some(AheadBehind {
+                ahead: 1,
+                behind: 0
+            })
         );
         assert_eq!(
             parse_ahead_behind("[origin/main: behind 4]"),
-            Some(AheadBehind { ahead: 0, behind: 4 })
+            Some(AheadBehind {
+                ahead: 0,
+                behind: 4
+            })
         );
         assert_eq!(parse_ahead_behind("[origin/main]"), None);
     }

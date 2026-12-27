@@ -856,7 +856,10 @@ mod tests {
         assert_eq!(change.file_name(), "main.rs");
         assert_eq!(change.dir_name(), Some("apps/desktop/src"));
 
-        let root = FileChange { path: "README.md".to_string(), ..change };
+        let root = FileChange {
+            path: "README.md".to_string(),
+            ..change
+        };
         assert_eq!(root.file_name(), "README.md");
         assert_eq!(root.dir_name(), None);
     }

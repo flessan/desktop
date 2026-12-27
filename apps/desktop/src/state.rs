@@ -10,7 +10,11 @@ pub fn copy_to_clipboard(text: &str) {
     let cmd = ("pbcopy", &[][..]);
     #[cfg(target_os = "windows")]
     let cmd = ("clip.exe", &[][..]);
-    #[cfg(all(not(target_os = "macos"), not(target_os = "windows"), not(target_os = "android")))]
+    #[cfg(all(
+        not(target_os = "macos"),
+        not(target_os = "windows"),
+        not(target_os = "android")
+    ))]
     let cmd = ("wl-copy", &[][..]);
 
     let spawn_copy = |prog: &str, args: &[&str]| -> bool {
@@ -22,9 +26,10 @@ pub fn copy_to_clipboard(text: &str) {
             return false;
         };
         if let Some(mut stdin) = child.stdin.take()
-            && let Err(err) = std::io::Write::write_all(&mut stdin, text.as_bytes()) {
-                tracing::warn!(%err, "clipboard write failed");
-            }
+            && let Err(err) = std::io::Write::write_all(&mut stdin, text.as_bytes())
+        {
+            tracing::warn!(%err, "clipboard write failed");
+        }
         child.wait().is_ok_and(|st| st.success())
     };
 
@@ -52,7 +57,11 @@ pub fn open_external_url(url: &str) {
     let res = std::process::Command::new("open").arg(url).spawn();
     #[cfg(target_os = "windows")]
     let res = std::process::Command::new("cmd").args(["/C", "start", "", url]).spawn();
-    #[cfg(all(not(target_os = "macos"), not(target_os = "windows"), not(target_os = "android")))]
+    #[cfg(all(
+        not(target_os = "macos"),
+        not(target_os = "windows"),
+        not(target_os = "android")
+    ))]
     let res = std::process::Command::new("xdg-open").arg(url).spawn();
 
     #[cfg(not(target_os = "android"))]

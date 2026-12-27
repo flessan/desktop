@@ -1233,6 +1233,7 @@ mod tests {
             None,
             FileStatusKind::Modified,
         );
+        assert_eq!(data.path, "logo.png");
         match data.kind {
             FileDiffKind::Binary { .. } => {}
             other => panic!("expected binary diff, got {other:?}"),
@@ -1285,16 +1286,15 @@ mod tests {
         assert!(patch.contains("+new line one"));
         assert!(!patch.contains("+new line two"));
         assert!(patch.contains("-old line"));
-        // One removal + one addition, plus three context lines.
-        assert_eq!(patch_line_count(&patch, '-'), 2); // "---" header + removal
-        assert_eq!(patch_line_count(&patch, '+'), 2); // "+++" header + addition
+        // One removal + one addition, plus the "---" and "+++" file headers.
+        assert_eq!(patch_line_count(&patch, '-'), 2);
+        assert_eq!(patch_line_count(&patch, '+'), 2);
     }
 
     #[test]
     fn partial_patch_all_selected_matches_full_hunk() {
         let data = text_diff();
-        let patch =
-            build_partial_patch(&data, &LineSelection::All, false).expect("a patch");
+        let patch = build_partial_patch(&data, &LineSelection::All, false).expect("a patch");
         assert!(patch.contains("+new line one"));
         assert!(patch.contains("+new line two"));
         assert!(patch.contains("-old line"));
@@ -1337,9 +1337,9 @@ mod tests {
                                c\n\
                                -gone\n\
                                d\n";
-        let data =
-            parse_unified_diff(patch_two_hunks, "f", None, FileStatusKind::Modified);
-        let patch = build_partial_patch(&data, &LineSelection::All, false).expect("patch");
+        let data = parse_unified_diff(patch_two_hunks, "f", None, FileStatusKind::Modified);
+        let patch =
+            build_partial_patch(&data, &LineSelection::All, false).expect("patch");
         assert!(patch.contains("@@ -1,2 +1,3 @@"));
         assert!(patch.contains("@@ -5,2 +6,2 @@"));
     }

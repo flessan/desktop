@@ -19,10 +19,8 @@ impl TestRepo {
     /// `git init` a fresh repo with a deterministic identity.
     fn new() -> Self {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!(
-            "git-core-test-{}-{id}",
-            std::process::id()
-        ));
+        let path =
+            std::env::temp_dir().join(format!("git-core-test-{}-{id}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).expect("create temp dir");
         let repo = Self { path };
@@ -132,8 +130,8 @@ fn commit_round_trip_with_partial_line_selection() {
         .find(|f| f.path == "file.txt")
         .expect("modified file")
         .clone();
-    let diff = git_core::diff::read_working_tree_diff(&repo.path, &file, false, 3, false)
-        .expect("diff");
+    let diff =
+        git_core::diff::read_working_tree_diff(&repo.path, &file, false, 3, false).expect("diff");
     let change_lines = diff.diffable_line_indices();
     assert!(!change_lines.is_empty(), "expected changed lines");
 
@@ -181,8 +179,7 @@ fn undo_last_commit_restores_changes() {
 fn create_and_delete_tag_local_only() {
     let repo = TestRepo::with_commit();
     let head = repo.git(&["rev-parse", "HEAD"]).trim().to_string();
-    commit_ops::create_tag(&repo.path, "v1.0", &head, Some("release"))
-        .expect("create tag");
+    commit_ops::create_tag(&repo.path, "v1.0", &head, Some("release")).expect("create tag");
     let tags = repo.git(&["tag", "-l"]);
     assert!(tags.lines().any(|t| t.trim() == "v1.0"));
 
@@ -208,7 +205,8 @@ fn branch_lifecycle_and_switch() {
     assert_eq!(status.current_branch.as_deref(), Some("feature/renamed"));
 
     // Delete the non-current branch.
-    git_core::branch_ops::switch_branch(&repo.path, "main", false, false).expect("switch back");
+    git_core::branch_ops::switch_branch(&repo.path, "main", false, false)
+        .expect("switch back");
     git_core::branch_ops::delete_branch(&repo.path, "feature/renamed", false, false)
         .expect("delete");
     let branches = repo.git(&["branch", "--format=%(refname:short)"]);
@@ -240,12 +238,12 @@ fn history_lists_commits_newest_first() {
     repo.git(&["add", "file.txt"]);
     repo.git(&["commit", "-m", "second"]);
 
-    let commits = git_core::history::read_commits(&repo.path, None, 0, 10, None)
-        .expect("commits");
+    let commits =
+        git_core::history::read_commits(&repo.path, None, 0, 10, None).expect("commits");
     assert_eq!(commits.len(), 2);
     assert_eq!(commits[0].summary, "second");
     assert_eq!(commits[1].summary, "initial commit");
-    assert_eq!(commits[1].parent_shas.len(), 0);
+    assert!(commits[1].parent_shas.is_empty());
 }
 
 #[test]
@@ -295,10 +293,10 @@ fn partial_patch_applies_cleanly_with_git_apply_check() {
         .find(|f| f.path == "multi.txt")
         .expect("file")
         .clone();
-    let diff = git_core::diff::read_working_tree_diff(&repo.path, &file, false, 3, false)
-        .expect("diff");
-    let patch = git_core::diff::build_partial_patch(&diff, &LineSelection::All, false)
-        .expect("patch");
+    let diff =
+        git_core::diff::read_working_tree_diff(&repo.path, &file, false, 3, false).expect("diff");
+    let patch =
+        git_core::diff::build_partial_patch(&diff, &LineSelection::All, false).expect("patch");
 
     // `git apply --check` validates the patch against the index contents.
     let check = Command::new("git")

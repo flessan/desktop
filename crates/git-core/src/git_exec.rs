@@ -568,7 +568,10 @@ mod tests {
 
     #[test]
     fn sensitive_args_are_redacted_from_error_labels() {
-        let label = command_label(&["clone", "https://x-access-token:ghp_secret123@github.com/o/r.git"]);
+        let label = command_label(&[
+            "clone",
+            "https://x-access-token:ghp_secret123@github.com/o/r.git",
+        ]);
         assert!(!label.contains("ghp_secret123"));
         assert!(label.contains("<redacted>"));
 

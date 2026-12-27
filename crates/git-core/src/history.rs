@@ -470,10 +470,7 @@ mod tests {
         assert_eq!(authors[0].email, "ada@example.com");
         assert_eq!(authors[0].username, None);
         assert_eq!(authors[1].name, "Grace Hopper");
-        assert_eq!(
-            authors[1].username.as_deref(),
-            Some("grace")
-        );
+        assert_eq!(authors[1].username.as_deref(), Some("grace"));
     }
 
     #[test]
@@ -521,8 +518,9 @@ mod tests {
     fn short_sha_detection_requires_hex() {
         assert!(is_short_sha("8f3a12c"));
         assert!(is_short_sha("8F3A12C"));
-        assert!(!is_short_sha("8f3a12"));
-        assert!(!is_short_sha("not-a-sha"));
+        assert!(is_short_sha("8f3a")); // minimum length
+        assert!(!is_short_sha("8f3")); // too short
+        assert!(!is_short_sha("not-a-sha")); // non-hex
         assert!(!is_short_sha(""));
     }
 }

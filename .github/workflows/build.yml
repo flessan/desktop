@@ -35,7 +35,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
           echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
-          echo "Building Flessan Desktop $version from $GITHUB_SHA"
+          echo "Building flessan/desktop $version from $GITHUB_SHA"
 
   build-macos:
     needs: resolve
@@ -62,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           version="${{ needs.resolve.outputs.version }}"
-          asset="Flessan-Desktop-${version}-macos-arm64.zip"
+          asset="flessan-desktop-${version}-macos-arm64.zip"
           packaging/package-macos.sh target/release/graft "$version" "dist/$asset"
           smoke_dir="$(mktemp -d)"
           ditto -x -k "dist/$asset" "$smoke_dir"
@@ -80,7 +80,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-macos-arm64
-          path: dist/Flessan-Desktop-${{ needs.resolve.outputs.version }}-macos-arm64.zip
+          path: dist/flessan-desktop-${{ needs.resolve.outputs.version }}-macos-arm64.zip
           if-no-files-found: error
           retention-days: 3
 
@@ -122,7 +122,7 @@ jobs:
           set -euo pipefail
           version="${{ needs.resolve.outputs.version }}"
           arch="${{ matrix.arch }}"
-          asset="Flessan-Desktop-${version}-linux-${arch}.tar.gz"
+          asset="flessan-desktop-${version}-linux-${arch}.tar.gz"
           packaging/package-linux.sh target/release/graft "$version" "$arch" "dist/$asset"
           smoke_dir="$(mktemp -d)"
           tar -xzf "dist/$asset" -C "$smoke_dir"
@@ -143,7 +143,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-linux-${{ matrix.arch }}
-          path: dist/Flessan-Desktop-${{ needs.resolve.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
+          path: dist/flessan-desktop-${{ needs.resolve.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
           if-no-files-found: error
           retention-days: 3
 
@@ -171,7 +171,7 @@ jobs:
         shell: pwsh
         run: |
           $version = "${{ needs.resolve.outputs.version }}"
-          $asset = "Flessan-Desktop-$version-windows-x64.zip"
+          $asset = "flessan-desktop-$version-windows-x64.zip"
           & packaging/package-windows.ps1 target/release/graft.exe $version "dist/$asset"
           $smoke = Join-Path $env:RUNNER_TEMP "desktop-smoke"
           New-Item -ItemType Directory -Force -Path $smoke | Out-Null
@@ -189,12 +189,53 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-windows-x64
-          path: dist/Flessan-Desktop-${{ needs.resolve.outputs.version }}-windows-x64.zip
+          path: dist/flessan-desktop-${{ needs.resolve.outputs.version }}-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 3
+
+  build-android:
+    needs: resolve
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            rust_target: aarch64-linux-android
+          - abi: x86_64
+            rust_target: x86_64-linux-android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install Android Rust target
+        run: rustup target add "${{ matrix.rust_target }}"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: android-release-${{ matrix.abi }}
+          cache-on-failure: true
+      - name: Build Android APK
+        shell: bash
+        run: bash scripts/android-run.sh --build-only --release --abi "${{ matrix.abi }}"
+      - name: Verify APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="target/android/graft-android/${{ matrix.abi }}/graft-android-${{ matrix.abi }}.apk"
+          test -s "$apk"
+          build_tools="$(find "${ANDROID_HOME:?}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          "$build_tools/apksigner" verify "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-android-${{ matrix.abi }}
+          path: target/android/graft-android/${{ matrix.abi }}/graft-android-${{ matrix.abi }}.apk
           if-no-files-found: error
           retention-days: 3
 
   publish:
-    needs: [resolve, build-macos, build-linux, build-windows]
+    needs: [resolve, build-macos, build-linux, build-windows, build-android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -218,24 +259,29 @@ jobs:
             exit 0
           fi
           cat > release-notes.md <<EOF
-          ## Flessan Desktop $version
+          ## flessan/desktop $version
 
           Cross-platform release built from commit [$sha](https://github.com/$GITHUB_REPOSITORY/commit/$sha).
 
-          - macOS Apple silicon: `Flessan-Desktop-$version-macos-arm64.zip`
-          - Linux ARM64: `Flessan-Desktop-$version-linux-arm64.tar.gz`
-          - Linux x86_64: `Flessan-Desktop-$version-linux-x86_64.tar.gz`
-          - Windows x64: `Flessan-Desktop-$version-windows-x64.zip`
+          - macOS Apple silicon: `flessan-desktop-$version-macos-arm64.zip`
+          - Linux ARM64: `flessan-desktop-$version-linux-arm64.tar.gz`
+          - Linux x86_64: `flessan-desktop-$version-linux-x86_64.tar.gz`
+          - Windows x64: `flessan-desktop-$version-windows-x64.zip`
+          - Android ARM64 preview: `flessan-desktop-$version-android-arm64-v8a.apk`
+          - Android x86_64 preview: `flessan-desktop-$version-android-x86_64.apk`
 
+          Android APKs are preview builds signed with a temporary debug key. Uninstall an older preview APK before installing a newer one. They are not Play Store releases.
           macOS builds are ad-hoc signed and not notarized. Windows builds are unsigned. See the repository README for platform notes and installation instructions.
           EOF
           gh release create "$tag" \
-            "dist/Flessan-Desktop-$version-macos-arm64.zip" \
-            "dist/Flessan-Desktop-$version-linux-arm64.tar.gz" \
-            "dist/Flessan-Desktop-$version-linux-x86_64.tar.gz" \
-            "dist/Flessan-Desktop-$version-windows-x64.zip" \
+            "dist/flessan-desktop-$version-macos-arm64.zip" \
+            "dist/flessan-desktop-$version-linux-arm64.tar.gz" \
+            "dist/flessan-desktop-$version-linux-x86_64.tar.gz" \
+            "dist/flessan-desktop-$version-windows-x64.zip" \
+            "dist/flessan-desktop-$version-android-arm64-v8a.apk" \
+            "dist/flessan-desktop-$version-android-x86_64.apk" \
             --repo "$GITHUB_REPOSITORY" \
             --target "$sha" \
-            --title "Flessan Desktop $version" \
+            --title "flessan/desktop $version" \
             --notes-file release-notes.md \
             --latest

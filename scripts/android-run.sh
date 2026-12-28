@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build (and optionally install + launch) the Graft Android debug APK without Gradle.
+# Build (and optionally install + launch) the flessan/desktop Android APK without Gradle.
 # Adapted from Rune's scripts/android-run.sh; instead of a sibling rune checkout,
 # the Rune Kotlin host sources are resolved from the cargo git checkout of `rune`.
 # Usage: scripts/android-run.sh [--build-only] [--release] [--abi arm64-v8a|x86_64]
@@ -163,7 +163,7 @@ keytool -genkeypair -noprompt \
   -storepass android -keypass android \
   -alias androiddebugkey \
   -keyalg RSA -keysize 2048 -validity 10000 \
-  -dname "CN=Graft Debug,O=Graft,C=US" >/dev/null 2>&1
+  -dname "CN=flessan/desktop Preview,O=flessan/desktop,C=US" >/dev/null 2>&1
 
 APK="$OUT/${PKG}-${ABI}.apk"
 "$BUILD_TOOLS/apksigner" sign \

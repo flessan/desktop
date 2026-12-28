@@ -1,11 +1,11 @@
-# Flessan Desktop
+# flessan/desktop
 
 [![CI](https://github.com/flessan/desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/flessan/desktop/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/flessan/desktop?display_name=tag)](https://github.com/flessan/desktop/releases/latest)
 
-Flessan Desktop is an experimental native Git client inspired by GitHub Desktop. It is built in Rust with [Rune](https://github.com/anomalyco/rune), and targets macOS, Windows, and Linux.
+flessan/desktop is an experimental native Git client inspired by GitHub Desktop. It is built in Rust with [Rune](https://github.com/anomalyco/rune), and targets macOS, Windows, and Linux.
 
-This is an independent project and is not affiliated with or endorsed by GitHub. The desktop application began as a fork of [Graft](https://github.com/anomalyco/graft); this repository maintains the Flessan Desktop app, packaging, and release pipeline.
+This is an independent project and is not affiliated with or endorsed by GitHub. The desktop application began as a fork of [Graft](https://github.com/anomalyco/graft); this repository maintains the flessan/desktop app, packaging, and release pipeline.
 
 ## Features
 
@@ -23,10 +23,12 @@ Download the latest successful build from **[GitHub Releases](https://github.com
 
 | Platform | Release asset |
 | --- | --- |
-| macOS Apple silicon | `Flessan-Desktop-<version>-macos-arm64.zip` |
-| Linux ARM64 | `Flessan-Desktop-<version>-linux-arm64.tar.gz` |
-| Linux x86_64 | `Flessan-Desktop-<version>-linux-x86_64.tar.gz` |
-| Windows x64 | `Flessan-Desktop-<version>-windows-x64.zip` |
+| macOS Apple silicon | `flessan-desktop-<version>-macos-arm64.zip` |
+| Linux ARM64 | `flessan-desktop-<version>-linux-arm64.tar.gz` |
+| Linux x86_64 | `flessan-desktop-<version>-linux-x86_64.tar.gz` |
+| Windows x64 | `flessan-desktop-<version>-windows-x64.zip` |
+| Android ARM64 | `flessan-desktop-<version>-android-arm64-v8a.apk` |
+| Android x86_64 | `flessan-desktop-<version>-android-x86_64.apk` |
 
 ### Platform notes
 
@@ -68,16 +70,25 @@ cargo test --workspace --all-targets --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-### Android debug build
+### Android APK builds
 
-Android builds require the Android SDK and NDK, Kotlin compiler, and the Android build-tools utilities (`aapt2`, `d8`, `zipalign`, and `apksigner`). Set `ANDROID_NDK_LATEST_HOME` or `ANDROID_NDK_HOME` to the installed NDK directory, then run:
+Android APK builds require the Android SDK and NDK, Kotlin compiler, and the Android build-tools utilities (`aapt2`, `d8`, `zipalign`, and `apksigner`). Set `ANDROID_NDK_LATEST_HOME` or `ANDROID_NDK_HOME` to the installed NDK directory.
+
+Build the ARM64 APK (recommended for most Android phones):
+
+```sh
+rustup target add aarch64-linux-android
+scripts/android-run.sh --build-only --release --abi arm64-v8a
+```
+
+Build the x86_64 APK (useful for emulators):
 
 ```sh
 rustup target add x86_64-linux-android
-scripts/android-run.sh --build-only --abi x86_64
+scripts/android-run.sh --build-only --release --abi x86_64
 ```
 
-The generated APK is written under `target/android/graft-android/x86_64/`.
+The APKs are written under `target/android/graft-android/<abi>/`. The published APKs are preview builds signed with a temporary debug key. Uninstall an older preview APK before installing a newer one; these builds are not Play Store releases.
 
 ## Repository layout
 

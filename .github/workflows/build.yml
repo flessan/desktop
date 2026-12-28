@@ -258,17 +258,29 @@ jobs:
             echo "Release $tag already exists; leaving its assets immutable."
             exit 0
           fi
+
+          for abi in arm64-v8a x86_64; do
+            source="dist/graft-android-${abi}.apk"
+            destination="dist/flessan-desktop-${version}-android-${abi}.apk"
+            if [[ ! -s "$source" ]]; then
+              echo "::error::Android APK artifact is missing: $source"
+              find dist -maxdepth 2 -type f -print
+              exit 1
+            fi
+            mv "$source" "$destination"
+          done
+
           cat > release-notes.md <<EOF
           ## flessan/desktop $version
 
           Cross-platform release built from commit [$sha](https://github.com/$GITHUB_REPOSITORY/commit/$sha).
 
-          - macOS Apple silicon: `flessan-desktop-$version-macos-arm64.zip`
-          - Linux ARM64: `flessan-desktop-$version-linux-arm64.tar.gz`
-          - Linux x86_64: `flessan-desktop-$version-linux-x86_64.tar.gz`
-          - Windows x64: `flessan-desktop-$version-windows-x64.zip`
-          - Android ARM64 preview: `flessan-desktop-$version-android-arm64-v8a.apk`
-          - Android x86_64 preview: `flessan-desktop-$version-android-x86_64.apk`
+          - macOS Apple silicon: flessan-desktop-$version-macos-arm64.zip
+          - Linux ARM64: flessan-desktop-$version-linux-arm64.tar.gz
+          - Linux x86_64: flessan-desktop-$version-linux-x86_64.tar.gz
+          - Windows x64: flessan-desktop-$version-windows-x64.zip
+          - Android ARM64 preview: flessan-desktop-$version-android-arm64-v8a.apk
+          - Android x86_64 preview: flessan-desktop-$version-android-x86_64.apk
 
           Android APKs are preview builds signed with a temporary debug key. Uninstall an older preview APK before installing a newer one. They are not Play Store releases.
           macOS builds are ad-hoc signed and not notarized. Windows builds are unsigned. See the repository README for platform notes and installation instructions.

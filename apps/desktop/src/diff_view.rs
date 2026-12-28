@@ -311,13 +311,12 @@ fn mode_toggle(t: &GitTheme, key: &str, current: DiffLayoutMode) -> El {
     #[cfg(target_os = "android")]
     {
         let _ = current;
-        return theme::segmented_track(t, key)
-            .child(theme::segment(
-                t,
-                format!("{key}-unified"),
-                "Unified",
-                true,
-            ));
+        return theme::segmented_track(t, key).child(theme::segment(
+            t,
+            format!("{key}-unified"),
+            "Unified",
+            true,
+        ));
     }
     #[cfg(not(target_os = "android"))]
     {

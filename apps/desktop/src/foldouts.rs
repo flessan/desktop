@@ -21,10 +21,26 @@ use crate::theme::{
 };
 use crate::toolbar;
 
-const TOP_BAR_HEIGHT: f32 = if cfg!(target_os = "android") { 52.0 } else { 46.0 };
-const GROUP_HEADER_HEIGHT: f32 = if cfg!(target_os = "android") { 32.0 } else { 26.0 };
-const REPO_ROW_HEIGHT: f32 = if cfg!(target_os = "android") { 48.0 } else { 30.0 };
-const BRANCH_ROW_HEIGHT: f32 = if cfg!(target_os = "android") { 48.0 } else { 30.0 };
+const TOP_BAR_HEIGHT: f32 = if cfg!(target_os = "android") {
+    52.0
+} else {
+    46.0
+};
+const GROUP_HEADER_HEIGHT: f32 = if cfg!(target_os = "android") {
+    32.0
+} else {
+    26.0
+};
+const REPO_ROW_HEIGHT: f32 = if cfg!(target_os = "android") {
+    48.0
+} else {
+    30.0
+};
+const BRANCH_ROW_HEIGHT: f32 = if cfg!(target_os = "android") {
+    48.0
+} else {
+    30.0
+};
 /// Two-line rows: 16pt title, 2pt gap, 15pt subtitle, 8pt padding above and below.
 const WORKTREE_ROW_HEIGHT: f32 = 49.0;
 const PR_ROW_HEIGHT: f32 = 49.0;
@@ -81,7 +97,15 @@ pub fn view(s: &AppState, t: &GitTheme, _titlebar_inset: f32) -> Option<El> {
 
     Some(
         el().key("foldout-overlay")
-            .absolute(0.0, theme::top_chrome_height() + if cfg!(target_os = "android") { _titlebar_inset } else { 0.0 })
+            .absolute(
+                0.0,
+                theme::top_chrome_height()
+                    + if cfg!(target_os = "android") {
+                        _titlebar_inset
+                    } else {
+                        0.0
+                    },
+            )
             .w_full()
             .h_full()
             .fill(t.foldout_scrim)
@@ -96,7 +120,11 @@ pub fn view(s: &AppState, t: &GitTheme, _titlebar_inset: f32) -> Option<El> {
 /// is the toolbar's own hairline, bridged under the segment), and Rune's floating drop shadows
 /// without their ring.
 fn panel(t: &GitTheme, key: &str, width: f32, max_h: f32, height: f32, left_edge: bool) -> El {
-    let width = if cfg!(target_os = "android") { width.min(320.0) } else { width };
+    let width = if cfg!(target_os = "android") {
+        width.min(320.0)
+    } else {
+        width
+    };
     let k = theme::kit(t.dark);
     let mut e = col()
         .key(key)

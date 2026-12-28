@@ -4,9 +4,12 @@
 use std::path::{Path, PathBuf};
 
 use git_core::*;
-use rune::{Align, Color, Cursor, El, Icon, ScrollSpec, Side, TextEdit, Transition, col, el, icon, row, text, text_input};
 #[cfg(not(target_os = "android"))]
 use rune::FileDialogOptions;
+use rune::{
+    Align, Color, Cursor, El, Icon, ScrollSpec, Side, TextEdit, Transition, col, el, icon, row,
+    text, text_input,
+};
 
 use crate::icons;
 use crate::state::{
@@ -190,7 +193,9 @@ fn path_field(
                                     ..Default::default()
                                 },
                                 move |s: &mut AppState, result, _| match result {
-                                    Ok(Some(path)) => access(s).replace_text(path.to_string_lossy().to_string()),
+                                    Ok(Some(path)) => {
+                                        access(s).replace_text(path.to_string_lossy().to_string())
+                                    }
                                     Ok(None) => {}
                                     Err(err) => tracing::warn!(%err, "failed to choose folder"),
                                 },

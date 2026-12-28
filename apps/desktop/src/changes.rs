@@ -699,7 +699,9 @@ fn press_change_row(s: &mut AppState, path: String, mods: Mods) {
     } else {
         s.select_change_file(path);
         #[cfg(target_os = "android")]
-        { s.mobile_detail_open = true; }
+        {
+            s.mobile_detail_open = true;
+        }
         return;
     }
     // One file left shows its diff; several show the multi-file summary.

@@ -718,7 +718,6 @@ pub struct AppPrefs {
 impl Default for AppPrefs {
     fn default() -> Self {
         #[cfg(not(target_os = "android"))]
-        #[cfg(not(target_os = "android"))]
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
         #[cfg(target_os = "android")]
         let clone_base_dir = PathBuf::from("/storage/emulated/0");

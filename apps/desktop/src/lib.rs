@@ -1002,7 +1002,11 @@ fn mobile_toolbar(s: &AppState, t: &theme::GitTheme) -> El {
                 .border(1.0, t.border)
                 .hover_fill(t.toolbar_hover_bg)
                 .cursor(Cursor::Pointer)
-                .on_press(|s: &mut AppState| toolbar::push_or_publish(s))
+                .on_press(|s: &mut AppState| {
+                    if s.selected_repo().is_some() && s.progress.is_none() {
+                        toolbar::push_or_publish(s);
+                    }
+                })
                 .child(rune::icon(&icons::CLOUD_UPLOAD, 19.0).color(t.toolbar_text)),
         )
         .child(

@@ -554,7 +554,12 @@ fn row_checkbox(
     on_press: impl Fn(&mut AppState, &mut Tx) + 'static,
 ) -> El {
     if !on_accent {
-        return theme::checkbox(t, key, checked, mixed, on_press);
+        let checkbox = theme::checkbox(t, key, checked, mixed, on_press);
+        return if cfg!(target_os = "android") {
+            el().size(44.0, 44.0).center().child(checkbox)
+        } else {
+            checkbox
+        };
     }
     let ink = t.text_on_accent;
     let mut mark = el()
@@ -576,7 +581,11 @@ fn row_checkbox(
     } else if checked {
         mark = mark.child(icon(&icons::CHECK, 10.0).color(ink));
     }
-    mark
+    if cfg!(target_os = "android") {
+        el().size(44.0, 44.0).center().child(mark)
+    } else {
+        mark
+    }
 }
 
 fn change_row(s: &AppState, t: &GitTheme, index: usize) -> El {

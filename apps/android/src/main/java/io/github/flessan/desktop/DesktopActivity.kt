@@ -32,15 +32,7 @@ class DesktopActivity : RuneActivity() {
         super.onResume()
         if (permissionRequestReturned) {
             permissionRequestReturned = false
-            if (hasSharedStorageAccess()) {
-                Toast.makeText(this, "Shared storage is ready", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(
-                    this,
-                    "Storage access is off. Repositories in shared storage cannot be opened yet.",
-                    Toast.LENGTH_LONG,
-                ).show()
-            }
+            refreshAfterStoragePermission()
         }
     }
 
@@ -54,6 +46,21 @@ class DesktopActivity : RuneActivity() {
                 android.content.pm.PackageManager.PERMISSION_GRANTED
         } else {
             true
+        }
+    }
+
+    private fun refreshAfterStoragePermission() {
+        if (hasSharedStorageAccess()) {
+            Toast.makeText(this, "Shared storage is ready", Toast.LENGTH_SHORT).show()
+            // The first bootstrap may have checked repository paths before Android granted access.
+            // Recreate once so the store and working-tree watcher load with the new permission.
+            recreate()
+        } else {
+            Toast.makeText(
+                this,
+                "Storage access is off. Repositories in shared storage cannot be opened yet.",
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 
@@ -119,7 +126,7 @@ class DesktopActivity : RuneActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == STORAGE_PERMISSION_REQUEST) {
-            permissionRequestReturned = true
+            refreshAfterStoragePermission()
         }
     }
 

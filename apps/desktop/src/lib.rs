@@ -21,12 +21,12 @@ use crate::state::{
     AppState, BgCommand, ContextMenuAction, Dialog, Foldout, MergeDialogMode, SettingsTab,
     SidebarTab,
 };
+#[cfg(target_os = "android")]
+use crate::theme::{FONT_LG, FONT_UI, FONT_UI_MEDIUM};
 use crate::theme::{
     FONT_SM_MEDIUM, FONT_SM_SEMIBOLD, FONT_UI_SEMIBOLD, HOVER_IN, HOVER_OUT, SIDEBAR_MAX_W,
     SIDEBAR_MIN_W, SPRING_TAB, TAB_BAR_HEIGHT,
 };
-#[cfg(target_os = "android")]
-use crate::theme::{FONT_LG, FONT_UI, FONT_UI_MEDIUM};
 
 type SceneEntry = (&'static str, fn(&mut AppState));
 
@@ -601,7 +601,7 @@ fn on_key(s: &mut AppState, key: &KeyEvent, tx: &mut Tx) -> bool {
                 return true;
             }
             overlays_closed
-        },
+        }
         Key::Command('z') if !shift && !foreign => {
             // Undo the last commit, as GitHub Desktop's banner does. A focused text field has
             // already had ⌘Z for its own undo.

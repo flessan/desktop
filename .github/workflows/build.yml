@@ -218,7 +218,25 @@ jobs:
         with:
           shared-key: android-release-${{ matrix.abi }}
           cache-on-failure: true
+      - name: Prepare persistent Android signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
+            echo "::warning::Persistent Android signing secrets are not configured; this preview APK will use a temporary debug key."
+            exit 0
+          fi
+          keystore="$RUNNER_TEMP/flessan-android-release.keystore"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          echo "ANDROID_KEYSTORE_PATH=$keystore" >> "$GITHUB_ENV"
       - name: Build Android APK
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         shell: bash
         run: bash scripts/android-run.sh --build-only --release --abi "${{ matrix.abi }}"
       - name: Verify APK signature
@@ -250,6 +268,7 @@ jobs:
       - name: Publish latest GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         shell: bash
         run: |
           set -euo pipefail
@@ -272,6 +291,12 @@ jobs:
             mv "$source" "$destination"
           done
 
+          if [[ -n "${ANDROID_KEYSTORE_BASE64:-}" ]]; then
+            android_signing_note="Android preview APKs use the repository's persistent signing key and can be upgraded in place."
+          else
+            android_signing_note="Android preview APKs use a temporary debug key; installing a later preview requires uninstalling the previous one."
+          fi
+
           cat > release-notes.md <<EOF
           ## flessan/desktop $version
 
@@ -284,7 +309,8 @@ jobs:
           - Android ARM64 preview: flessan-desktop-$version-android-arm64-v8a.apk
           - Android x86_64 preview: flessan-desktop-$version-android-x86_64.apk
 
-          Android APKs are preview builds signed with a temporary debug key. Uninstall an older preview APK before installing a newer one. They are not Play Store releases.
+          $android_signing_note
+          These are not Play Store releases.
           macOS builds are ad-hoc signed and not notarized. Windows builds are unsigned. See the repository README for platform notes and installation instructions.
           EOF
           gh release create "$tag" \

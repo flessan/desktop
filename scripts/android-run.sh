@@ -191,19 +191,34 @@ cp "$SO_PATH" "$OUT/apk/lib/$ABI/lib${LIB_STEM}.so"
 
 "$BUILD_TOOLS/zipalign" -f -p 4 "$OUT/unaligned.apk" "$OUT/aligned.apk"
 
-KEYSTORE="$OUT/debug.keystore"
-keytool -genkeypair -noprompt \
-  -keystore "$KEYSTORE" \
-  -storepass android -keypass android \
-  -alias androiddebugkey \
-  -keyalg RSA -keysize 2048 -validity 10000 \
-  -dname "CN=flessan/desktop Preview,O=flessan/desktop,C=US" >/dev/null 2>&1
+if [ -n "${ANDROID_KEYSTORE_PATH:-}" ]; then
+  KEYSTORE="$ANDROID_KEYSTORE_PATH"
+  if [ ! -f "$KEYSTORE" ]; then
+    echo "Android signing keystore not found: $KEYSTORE" >&2
+    exit 1
+  fi
+  STORE_PASSWORD="${ANDROID_KEYSTORE_PASSWORD:?ANDROID_KEYSTORE_PASSWORD is required with ANDROID_KEYSTORE_PATH}"
+  KEY_ALIAS="${ANDROID_KEY_ALIAS:?ANDROID_KEY_ALIAS is required with ANDROID_KEYSTORE_PATH}"
+  KEY_PASSWORD="${ANDROID_KEY_PASSWORD:-$STORE_PASSWORD}"
+else
+  KEYSTORE="$OUT/debug.keystore"
+  keytool -genkeypair -noprompt \
+    -keystore "$KEYSTORE" \
+    -storepass android -keypass android \
+    -alias androiddebugkey \
+    -keyalg RSA -keysize 2048 -validity 10000 \
+    -dname "CN=flessan/desktop Preview,O=flessan/desktop,C=US" >/dev/null 2>&1
+  STORE_PASSWORD="android"
+  KEY_ALIAS="androiddebugkey"
+  KEY_PASSWORD="android"
+fi
 
 APK="$OUT/flessan-desktop-${ABI}.apk"
 "$BUILD_TOOLS/apksigner" sign \
   --ks "$KEYSTORE" \
-  --ks-pass pass:android \
-  --key-pass pass:android \
+  --ks-pass "pass:$STORE_PASSWORD" \
+  --key-pass "pass:$KEY_PASSWORD" \
+  --ks-key-alias "$KEY_ALIAS" \
   --out "$APK" \
   "$OUT/aligned.apk"
 

@@ -88,7 +88,13 @@ rustup target add x86_64-linux-android
 scripts/android-run.sh --build-only --release --abi x86_64
 ```
 
-The APKs are written under `target/android/flessan-desktop/<abi>/` and include the flessan/desktop launcher icon and Kotlin runtime. Published APKs are preview builds signed with a temporary debug key. Uninstall an older preview APK before installing a newer one; these builds are not Play Store releases.
+The APKs are written under `target/android/flessan-desktop/<abi>/` and include the flessan/desktop launcher icon and Kotlin runtime. Published APKs are preview builds, not Play Store releases. Configure the repository Actions secrets
+`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and
+`ANDROID_KEY_PASSWORD` to sign every ABI and release with the same private keystore. This allows
+normal in-place updates. Without those secrets, the workflow falls back to a temporary debug key
+and a later preview cannot update an earlier install; uninstalling the old preview clears
+app-private preferences and account tokens. Repositories stored in shared storage remain on the
+device.
 
 ## Repository layout
 
@@ -114,3 +120,10 @@ The Android build uses a phone-first, single-pane layout and stores new clone ta
 `/storage/emulated/0`. On Android 11 and newer, the app asks the user to enable **Allow access
 to manage all files** so Git can read and write working trees and their hidden `.git` metadata.
 The app's settings and account tokens remain in Android's private app-data directory.
+
+For a stable release signing key, create a keystore once and keep it private. On Windows, run
+`keytool -genkeypair -v -keystore flessan-release.keystore -alias flessan-desktop -keyalg RSA -keysize 2048 -validity 10000`.
+Convert it to Base64 in PowerShell with
+`[Convert]::ToBase64String([IO.File]::ReadAllBytes("flessan-release.keystore")) | Set-Clipboard`.
+Add that value and its passwords/alias to the four Actions secrets listed above. Never commit the
+keystore or paste its private contents into source files.

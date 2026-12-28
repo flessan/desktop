@@ -389,13 +389,38 @@ pub fn discard_selected_lines(
 
 /// Discard ALL uncommitted changes (tracked + untracked) in the working tree.
 pub fn discard_all_changes(repo_path: &Path) -> Result<()> {
-    let status = crate::status::read_status(repo_path)?;
+    let mut status = crate::status::read_status(repo_path)?;
+    if status.is_unborn {
+        // There is no HEAD to reset to yet: empty the index instead, which
+        // turns every staged file into an untracked one. `read-tree --empty`
+        // has existed since early git; if it fails, delete the index file
+        // directly (a missing index is already the desired state).
+        if git_exec::run_git(
+            repo_path,
+            &["read-tree", "--empty"],
+            git_exec::DEFAULT_TIMEOUT,
+        )
+        .is_err()
+        {
+            match std::fs::remove_file(repo_path.join(".git/index")) {
+                Ok(()) => {}
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                Err(err) => return Err(err.into()),
+            }
+        }
+        // Re-read so previously staged files show up as untracked and are
+        // discarded below like any other untracked file.
+        status = crate::status::read_status(repo_path)?;
+    }
     let untracked: Vec<FileChange> = status
         .files
         .into_iter()
         .filter(|file| file.status == FileStatusKind::Untracked)
         .collect();
     discard_files(repo_path, &untracked, false)?;
+    if status.is_unborn {
+        return Ok(());
+    }
     git_exec::run_git(
         repo_path,
         &["reset", "--hard", "HEAD"],
@@ -561,8 +586,9 @@ pub fn create_tag(
 
 /// Delete a local tag (and optionally push deletion to origin).
 pub fn delete_tag(repo_path: &Path, name: &str, delete_remote: bool) -> Result<()> {
-    git_exec::run_git(repo_path, &["tag", "-d", name], git_exec::DEFAULT_TIMEOUT)?;
     if delete_remote {
+        // Delete the remote tag first: if the push fails, the local tag is
+        // still in place and nothing is left half-deleted.
         let refspec = format!(":refs/tags/{name}");
         git_exec::run_git(
             repo_path,
@@ -570,6 +596,7 @@ pub fn delete_tag(repo_path: &Path, name: &str, delete_remote: bool) -> Result<(
             git_exec::NETWORK_TIMEOUT,
         )?;
     }
+    git_exec::run_git(repo_path, &["tag", "-d", name], git_exec::DEFAULT_TIMEOUT)?;
     Ok(())
 }
 
@@ -731,7 +758,10 @@ fn sort_oldest_first(repo_path: &Path, commits: &[String]) -> Result<Vec<String>
         let position = history
             .lines()
             .position(|line| line == commit.as_str())
-            .unwrap_or(0);
+            // Commits that are not reachable from HEAD sort last, keeping their
+            // relative order (stable sort), instead of jumping ahead of the
+            // oldest reachable commit.
+            .unwrap_or(usize::MAX);
         Reverse(position)
     });
     Ok(sorted)
@@ -861,13 +891,14 @@ fn remove_working_path(repo_path: &Path, rel_path: &str, permanently: bool) -> R
         return move_to_trash(&path, &home.join(".Trash"));
     }
 
-    #[cfg(target_os = "linux")]
+    #[cfg(all(target_os = "linux", not(target_os = "android")))]
     if !permanently && let Some(trash_dir) = linux_trash_dir() {
         return move_to_trash(&path, &trash_dir);
     }
 
-    // Windows has no per-user Trash directory, so a soft discard still removes the path.
-    #[cfg(windows)]
+    // Windows and Android have no per-user Trash directory, so a soft discard still removes
+    // the path.
+    #[cfg(any(windows, target_os = "android"))]
     let _ = permanently;
 
     if metadata.file_type().is_dir() {
@@ -880,13 +911,16 @@ fn remove_working_path(repo_path: &Path, rel_path: &str, permanently: bool) -> R
 
 /// Existing freedesktop trash directory (`$XDG_DATA_HOME/Trash/files`, usually
 /// `~/.local/share/Trash/files`), if the user has one.
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 fn linux_trash_dir() -> Option<PathBuf> {
     let trash_dir = dirs::data_dir()?.join("Trash/files");
     trash_dir.is_dir().then_some(trash_dir)
 }
 
-#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[cfg(any(
+    target_os = "macos",
+    all(target_os = "linux", not(target_os = "android"))
+))]
 fn move_to_trash(path: &Path, trash_dir: &Path) -> Result<()> {
     std::fs::create_dir_all(trash_dir)?;
     let file_name = path

@@ -5,3 +5,6 @@
 *.png
 *.mov
 *.log
+
+# Local scratch (Arena session reference clones)
+.arena/

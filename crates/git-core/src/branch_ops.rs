@@ -146,14 +146,16 @@ pub fn delete_branch(
     delete_remote: bool,
 ) -> Result<()> {
     let flag = if force { "-D" } else { "-d" };
-    git_exec::run_git(repo_path, &["branch", flag, branch_name], DEFAULT_TIMEOUT)?;
     if delete_remote {
+        // Delete the remote branch first: if the push fails, the local branch
+        // is still in place and nothing is left half-deleted.
         git_exec::run_git(
             repo_path,
             &["push", "origin", "--delete", branch_name],
             NETWORK_TIMEOUT,
         )?;
     }
+    git_exec::run_git(repo_path, &["branch", flag, branch_name], DEFAULT_TIMEOUT)?;
     Ok(())
 }
 
@@ -662,4 +664,73 @@ fn chosen_side_deleted(repo_path: &Path, rel_path: &str, use_theirs: bool) -> Re
     // Unmerged status has two columns, ours first and theirs second; `D` means that side deleted it.
     let column = if use_theirs { 1 } else { 0 };
     Ok(record.get(column) == Some(&b'D'))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sanitize_replaces_spaces_and_strips_forbidden_chars() {
+        assert_eq!(
+            sanitize_branch_name("my feature branch"),
+            "my-feature-branch"
+        );
+        assert_eq!(sanitize_branch_name("fix: crash?"), "fix-crash");
+        assert_eq!(sanitize_branch_name("a~1^2*[\\"), "a12");
+    }
+
+    #[test]
+    fn sanitize_collapses_dots_and_trims_edges() {
+        assert_eq!(
+            sanitize_branch_name("release..candidate"),
+            "release.candidate"
+        );
+        assert_eq!(sanitize_branch_name("/leading/"), "leading");
+        assert_eq!(sanitize_branch_name("--dashed--"), "dashed");
+        assert_eq!(sanitize_branch_name(".hidden."), "hidden");
+    }
+
+    #[test]
+    fn sanitize_handles_empty_and_only_symbols() {
+        assert_eq!(sanitize_branch_name(""), "");
+        assert_eq!(sanitize_branch_name("   "), "");
+        assert_eq!(sanitize_branch_name("~^:?*[\\"), "");
+    }
+
+    #[test]
+    fn sanitize_preserves_slashes_inside() {
+        assert_eq!(
+            sanitize_branch_name("feat/nested/topic"),
+            "feat/nested/topic"
+        );
+    }
+
+    #[test]
+    fn parse_tracking_ahead_behind() {
+        // `%(upstream:track)` emits the bracketed counts without the branch name.
+        assert_eq!(
+            parse_ahead_behind("[ahead 2, behind 3]"),
+            Some(AheadBehind {
+                ahead: 2,
+                behind: 3
+            })
+        );
+        assert_eq!(
+            parse_ahead_behind("[ahead 1]"),
+            Some(AheadBehind {
+                ahead: 1,
+                behind: 0
+            })
+        );
+        assert_eq!(
+            parse_ahead_behind("[behind 4]"),
+            Some(AheadBehind {
+                ahead: 0,
+                behind: 4
+            })
+        );
+        assert_eq!(parse_ahead_behind("[gone]"), None);
+        assert_eq!(parse_ahead_behind(""), None);
+    }
 }

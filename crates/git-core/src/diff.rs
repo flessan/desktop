@@ -1124,3 +1124,253 @@ fn git_show_bytes(repo_path: &Path, spec: &str) -> Option<Vec<u8>> {
     }
     Some(output.stdout)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{DiffLineKind, FileStatusKind, LineSelection};
+
+    /// A small two-hunk patch: the first hunk removes one line and adds two, the
+    /// second hunk only has context. Written by hand so every line number is known.
+    const PATCH: &str = concat!(
+        "diff --git a/file.txt b/file.txt\n",
+        "--- a/file.txt\n",
+        "+++ b/file.txt\n",
+        "@@ -1,4 +1,5 @@\n",
+        " context one\n",
+        "-old line\n",
+        "+new line one\n",
+        "+new line two\n",
+        " context two\n",
+        "@@ -10,3 +10,3 @@\n",
+        " context a\n",
+        " context b\n",
+        " context c\n",
+    );
+
+    fn text_diff() -> FileDiffData {
+        let data = parse_unified_diff(PATCH, "file.txt", None, FileStatusKind::Modified);
+        match &data.kind {
+            FileDiffKind::Text { .. } => data,
+            other => panic!("expected a text diff, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn parses_hunk_headers_and_line_kinds() {
+        let data = text_diff();
+        let FileDiffKind::Text {
+            hunks,
+            max_line_number,
+            total_lines,
+            is_eof_newline_changed,
+        } = &data.kind
+        else {
+            unreachable!();
+        };
+        assert_eq!(hunks.len(), 2);
+        assert_eq!(hunks[0].old_start, 1);
+        assert_eq!(hunks[0].old_count, 4);
+        assert_eq!(hunks[0].new_start, 1);
+        assert_eq!(hunks[0].new_count, 5);
+        assert_eq!(data.additions, 2);
+        assert_eq!(data.deletions, 1);
+        assert_eq!(*max_line_number, 12);
+        assert_eq!(*total_lines, 8);
+        assert!(!is_eof_newline_changed);
+
+        let kinds: Vec<DiffLineKind> = hunks[0].lines.iter().map(|l| l.kind).collect();
+        assert_eq!(
+            kinds,
+            [
+                DiffLineKind::Context,
+                DiffLineKind::Removed,
+                DiffLineKind::Added,
+                DiffLineKind::Added,
+                DiffLineKind::Context,
+            ]
+        );
+        // Line numbers advance per side.
+        assert_eq!(hunks[0].lines[1].old_line, Some(2));
+        assert_eq!(hunks[0].lines[1].new_line, None);
+        assert_eq!(hunks[0].lines[2].old_line, None);
+        assert_eq!(hunks[0].lines[2].new_line, Some(2));
+        assert_eq!(hunks[0].lines[3].new_line, Some(3));
+        assert_eq!(hunks[0].lines[4].old_line, Some(3));
+        assert_eq!(hunks[0].lines[4].new_line, Some(4));
+    }
+
+    #[test]
+    fn flat_indices_are_unique_and_dense() {
+        let data = text_diff();
+        let FileDiffKind::Text { hunks, .. } = &data.kind else {
+            unreachable!();
+        };
+        let mut indices: Vec<usize> = hunks
+            .iter()
+            .flat_map(|h| h.lines.iter().map(|l| l.flat_index))
+            .collect();
+        indices.sort_unstable();
+        let expected: Vec<usize> = (0..8).collect();
+        assert_eq!(indices, expected);
+    }
+
+    #[test]
+    fn hunk_expand_flags_respect_gaps() {
+        let data = text_diff();
+        let FileDiffKind::Text { hunks, .. } = &data.kind else {
+            unreachable!();
+        };
+        assert!(!hunks[0].can_expand_up);
+        assert!(hunks[0].can_expand_down);
+        assert!(hunks[1].can_expand_up);
+        assert!(!hunks[1].can_expand_down);
+    }
+
+    #[test]
+    fn binary_patch_marks_binary_kind() {
+        let data = parse_unified_diff(
+            "diff --git a/logo.png b/logo.png\nBinary files a/logo.png and b/logo.png differ\n",
+            "logo.png",
+            None,
+            FileStatusKind::Modified,
+        );
+        assert_eq!(data.path, "logo.png");
+        match data.kind {
+            FileDiffKind::Binary { .. } => {}
+            other => panic!("expected binary diff, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn word_highlights_pair_removed_and_added_lines() {
+        let data = text_diff();
+        let FileDiffKind::Text { hunks, .. } = &data.kind else {
+            unreachable!();
+        };
+        let lines = &hunks[0].lines;
+        // The removed line pairs with the first addition; both carry highlights.
+        let removed = &lines[1];
+        let first_added = &lines[2];
+        assert!(!removed.word_highlights.is_empty());
+        assert!(!first_added.word_highlights.is_empty());
+        for line in [removed, first_added] {
+            for range in &line.word_highlights {
+                assert!(range.start < range.end);
+                assert!(range.end <= line.text.len());
+            }
+        }
+        // The second addition has no removed counterpart, so nothing is highlighted.
+        assert!(lines[3].word_highlights.is_empty());
+        // Context lines are never highlighted.
+        assert!(lines[0].word_highlights.is_empty());
+        assert!(lines[4].word_highlights.is_empty());
+    }
+
+    fn patch_line_count(patch: &str, prefix: char) -> usize {
+        patch
+            .lines()
+            .filter(|line| line.starts_with(prefix))
+            .count()
+    }
+
+    #[test]
+    fn partial_patch_forward_stages_selected_lines() {
+        let data = text_diff();
+        // Select only the first added line (flat index 2 in this patch).
+        let selection = LineSelection::Partial([2].into_iter().collect());
+        let patch = build_partial_patch(&data, &selection, false).expect("a patch");
+
+        // The unselected removal stays as context (the line is not staged for
+        // deletion); the unselected addition is dropped entirely. That leaves a
+        // 3-line old side (context only) and a 4-line new side.
+        assert!(patch.contains("diff --git a/file.txt b/file.txt"));
+        assert!(patch.contains("@@ -1,3 +1,4 @@"));
+        assert!(patch.contains("+new line one"));
+        assert!(!patch.contains("+new line two"));
+        assert!(!patch.contains("-old line"));
+        assert!(patch.contains(" old line"));
+        // One addition, plus the "---" and "+++" file headers.
+        assert_eq!(patch_line_count(&patch, '-'), 1);
+        assert_eq!(patch_line_count(&patch, '+'), 2);
+    }
+
+    #[test]
+    fn partial_patch_all_selected_matches_full_hunk() {
+        let data = text_diff();
+        let patch = build_partial_patch(&data, &LineSelection::All, false).expect("a patch");
+        assert!(patch.contains("+new line one"));
+        assert!(patch.contains("+new line two"));
+        assert!(patch.contains("-old line"));
+        // The second hunk has no changed lines, so it must not be emitted.
+        assert!(!patch.contains("@@ -10,3 +10,3 @@"));
+    }
+
+    #[test]
+    fn partial_patch_none_selected_produces_nothing() {
+        let data = text_diff();
+        assert!(build_partial_patch(&data, &LineSelection::None, false).is_none());
+    }
+
+    #[test]
+    fn partial_patch_reverse_discards_selected_lines() {
+        let data = text_diff();
+        // Discard the removal (flat index 1) only.
+        let selection = LineSelection::Partial([1].into_iter().collect());
+        let patch = build_partial_patch(&data, &selection, true).expect("a patch");
+        // Reverse patch: the selected removal becomes an addition of the old text.
+        assert!(patch.contains("+old line"));
+        assert!(!patch.contains("-old line"));
+        // Unselected additions stay as context so the patch applies.
+        assert!(!patch.contains("+new line one"));
+        assert!(patch.contains(" new line one"));
+    }
+
+    #[test]
+    fn hunk_header_accounts_for_line_offset_across_hunks() {
+        // Two hunks with a change in each; the second hunk's post-image start must
+        // be shifted by the first hunk's net line change (+1).
+        let patch_two_hunks = concat!(
+            "diff --git a/f b/f\n",
+            "--- a/f\n",
+            "+++ b/f\n",
+            "@@ -1,2 +1,3 @@\n",
+            " a\n",
+            "+added\n",
+            " b\n",
+            "@@ -5,3 +5,2 @@\n",
+            " c\n",
+            "-gone\n",
+            " d\n",
+        );
+        let data = parse_unified_diff(patch_two_hunks, "f", None, FileStatusKind::Modified);
+        let patch = build_partial_patch(&data, &LineSelection::All, false).expect("patch");
+        assert!(patch.contains("@@ -1,2 +1,3 @@"));
+        // The first hunk adds a line, so the second hunk's post-image start moves
+        // from 5 to 6 while its old side keeps the original numbering.
+        assert!(patch.contains("@@ -5,3 +6,2 @@"));
+    }
+
+    #[test]
+    fn no_newline_marker_is_preserved() {
+        let patch = concat!(
+            "diff --git a/f b/f\n",
+            "--- a/f\n",
+            "+++ b/f\n",
+            "@@ -1 +1 @@\n",
+            "-old\n",
+            "\\ No newline at end of file\n",
+            "+new\n",
+            "\\ No newline at end of file\n",
+        );
+        let data = parse_unified_diff(patch, "f", None, FileStatusKind::Modified);
+        let FileDiffKind::Text { hunks, .. } = &data.kind else {
+            panic!("expected text diff");
+        };
+        assert!(hunks[0].lines[0].no_newline);
+        assert!(hunks[0].lines[1].no_newline);
+
+        let rebuilt = build_partial_patch(&data, &LineSelection::All, false).expect("patch");
+        assert_eq!(rebuilt.matches("\\ No newline at end of file").count(), 2);
+    }
+}

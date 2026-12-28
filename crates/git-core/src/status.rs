@@ -319,3 +319,86 @@ fn pending_picks(git_dir: &Path) -> u32 {
         })
         .unwrap_or(0)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::FileStatusKind;
+
+    fn status_of(bytes: &[u8]) -> WorkingTreeStatus {
+        parse_porcelain_v2_z(bytes, Path::new("/repo"))
+    }
+
+    #[test]
+    fn parses_branch_headers_and_ahead_behind() {
+        // In `-z` output every record — headers included — is NUL-terminated.
+        let out = b"# branch.oid abc123\0# branch.head feature/x\0# branch.upstream origin/feature/x\0# branch.ab +2 -3\x001 .M N... 100644 100644 100644 abc abc file.txt\0";
+        let status = status_of(out);
+        assert_eq!(status.current_branch.as_deref(), Some("feature/x"));
+        assert_eq!(status.upstream.as_deref(), Some("origin/feature/x"));
+        assert_eq!(status.ahead_behind.ahead, 2);
+        assert_eq!(status.ahead_behind.behind, 3);
+        assert!(!status.is_detached);
+        assert!(!status.is_unborn);
+        assert_eq!(status.files.len(), 1);
+        assert_eq!(status.files[0].status, FileStatusKind::Modified);
+        assert_eq!(status.files[0].unstaged_status, Some('M'));
+    }
+
+    #[test]
+    fn detached_head_is_reported() {
+        let out = b"# branch.oid abc123\0# branch.head (detached)\x001 .M N... 100644 100644 100644 abc abc file.txt\0";
+        let status = status_of(out);
+        assert!(status.is_detached);
+        assert_eq!(status.current_branch, None);
+    }
+
+    #[test]
+    fn unborn_head_is_reported() {
+        let out = b"# branch.oid (initial)\0# branch.head main\0? new-file.txt\0";
+        let status = status_of(out);
+        assert!(status.is_unborn);
+        assert_eq!(status.current_branch.as_deref(), Some("main"));
+        assert_eq!(status.files.len(), 1);
+        assert_eq!(status.files[0].status, FileStatusKind::Untracked);
+    }
+
+    #[test]
+    fn parses_rename_entries_with_old_path() {
+        let out = b"2 R. N... 100644 100644 100644 abc abc R100 new.txt\0old.txt\0";
+        let status = status_of(out);
+        assert_eq!(status.files.len(), 1);
+        let file = &status.files[0];
+        assert_eq!(file.status, FileStatusKind::Renamed);
+        assert_eq!(file.path, "new.txt");
+        assert_eq!(file.old_path.as_deref(), Some("old.txt"));
+        assert_eq!(file.staged_status, Some('R'));
+    }
+
+    #[test]
+    fn parses_unmerged_conflicted_entries() {
+        let out = b"u UU N... 100644 100644 100644 100644 abc abc abc clash.txt\0";
+        let status = status_of(out);
+        assert_eq!(status.files.len(), 1);
+        let file = &status.files[0];
+        assert_eq!(file.status, FileStatusKind::Conflicted);
+    }
+
+    #[test]
+    fn merge_source_branch_reads_quoted_name() {
+        assert_eq!(
+            merge_source_branch("Merge branch 'feature/login'"),
+            Some("feature/login".to_string())
+        );
+        assert_eq!(
+            merge_source_branch("Merge remote-tracking branch 'origin/main'"),
+            Some("origin/main".to_string())
+        );
+        // GitHub web merge messages name a pull request, not a branch.
+        assert_eq!(
+            merge_source_branch("Merge pull request #42 from octo/branch"),
+            None
+        );
+        assert_eq!(merge_source_branch(""), None);
+    }
+}

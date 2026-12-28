@@ -1,0 +1,17 @@
+[package]
+name = "graft-android"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# Android loads the app through `JNI_OnLoad` in this shared library; the `rlib`
+# half lets host-side tests link the same crate.
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+graft = { path = "../desktop" }
+rune.workspace = true

@@ -281,7 +281,7 @@ jobs:
           fi
 
           for abi in arm64-v8a x86_64; do
-            source="dist/graft-android-${abi}.apk"
+            source="dist/flessan-desktop-${abi}.apk"
             destination="dist/flessan-desktop-${version}-android-${abi}.apk"
             if [[ ! -s "$source" ]]; then
               echo "::error::Android APK artifact is missing: $source"

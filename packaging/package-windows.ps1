@@ -12,7 +12,7 @@ $Dir = Join-Path $Work "desktop-$Version-windows-x64"
 New-Item -ItemType Directory -Force -Path $Dir | Out-Null
 try {
     Copy-Item $Binary (Join-Path $Dir 'desktop.exe')
-    Copy-Item (Join-Path $Root 'apps/desktop/assets/graft.ico') (Join-Path $Dir 'desktop.ico')
+    Copy-Item (Join-Path $Root 'apps/desktop/assets/desktop.ico') (Join-Path $Dir 'desktop.ico')
     $readme = @"
 flessan/desktop $Version (windows-x64)
 

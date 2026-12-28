@@ -1,8 +1,5 @@
-//! Embeds the app icon in the Windows executable, so Explorer and
-//! shortcuts show it. Adapted from frangcisneros/graft@9d03376
-//! (that commit as a whole does not compile — it also includes a
-//! graft-icon.png that was never committed — but this build.rs is
-//! sound). Two deliberate deviations from the original:
+//! Embeds the flessan/desktop icon in the Windows executable, so Explorer
+//! and shortcuts show the correct application branding.
 //!   - windres is searched for on PATH *and* in the standard Git /
 //!     MSYS2 install locations (GitHub's windows runners ship Git
 //!     for Windows but may not put its mingw64/bin on PATH).
@@ -16,18 +13,18 @@ use std::{
 };
 
 fn main() {
-    println!("cargo:rerun-if-changed=assets/graft.rc");
-    println!("cargo:rerun-if-changed=assets/graft.ico");
+    println!("cargo:rerun-if-changed=assets/desktop.rc");
+    println!("cargo:rerun-if-changed=assets/desktop.ico");
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let assets = manifest_dir.join("assets");
     let out_dir = PathBuf::from(env::var("OUT_DIR").expect("OUT_DIR"));
-    let object = out_dir.join("graft.res.o");
+    let object = out_dir.join("desktop.res.o");
 
     let Some(windres) = find_windres() else {
-        println!("cargo:warning=windres not found; graft.exe ships without an embedded icon");
+        println!("cargo:warning=windres not found; desktop.exe ships without an embedded icon");
         return;
     };
     let status = Command::new(&windres)

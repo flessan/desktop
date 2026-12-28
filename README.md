@@ -5,7 +5,7 @@
 
 flessan/desktop is an experimental native Git client inspired by GitHub Desktop. It is built in Rust with [Rune](https://github.com/anomalyco/rune), and targets macOS, Windows, and Linux.
 
-This is an independent project and is not affiliated with or endorsed by GitHub. The desktop application began as a fork of [Graft](https://github.com/anomalyco/graft); this repository maintains the flessan/desktop app, packaging, and release pipeline.
+This is an independent project and is not affiliated with or endorsed by GitHub. This repository maintains the flessan/desktop application, packaging, and release pipeline.
 
 ## Features
 
@@ -88,7 +88,7 @@ rustup target add x86_64-linux-android
 scripts/android-run.sh --build-only --release --abi x86_64
 ```
 
-The APKs are written under `target/android/graft-android/<abi>/`. The published APKs are preview builds signed with a temporary debug key. Uninstall an older preview APK before installing a newer one; these builds are not Play Store releases.
+The APKs are written under `target/android/flessan-desktop/<abi>/` and include the flessan/desktop launcher icon and Kotlin runtime. Published APKs are preview builds signed with a temporary debug key. Uninstall an older preview APK before installing a newer one; these builds are not Play Store releases.
 
 ## Repository layout
 
@@ -105,5 +105,4 @@ MIT. See [LICENSE](LICENSE).
 
 ## Acknowledgements
 
-- [Graft](https://github.com/anomalyco/graft), the original Rust/Rune Git client this project builds upon.
 - [Rune](https://github.com/anomalyco/rune), the native UI framework.

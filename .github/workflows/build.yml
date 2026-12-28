@@ -223,14 +223,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          apk="target/android/graft-android/${{ matrix.abi }}/graft-android-${{ matrix.abi }}.apk"
+          apk="target/android/flessan-desktop/${{ matrix.abi }}/flessan-desktop-${{ matrix.abi }}.apk"
           test -s "$apk"
           build_tools="$(find "${ANDROID_HOME:?}/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
           "$build_tools/apksigner" verify "$apk"
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-android-${{ matrix.abi }}
-          path: target/android/graft-android/${{ matrix.abi }}/graft-android-${{ matrix.abi }}.apk
+          path: target/android/flessan-desktop/${{ matrix.abi }}/flessan-desktop-${{ matrix.abi }}.apk
           if-no-files-found: error
           retention-days: 3
 

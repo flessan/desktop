@@ -124,31 +124,63 @@ python3 "$ROOT/scripts/check_android_so.py" \
   --readelf "$NDK_BIN/llvm-readelf" \
   --require-symbol JNI_OnLoad
 
-OUT="$ROOT/target/android/$PKG/$ABI"
+OUT="$ROOT/target/android/flessan-desktop/$ABI"
 rm -rf "$OUT"
 mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/apk/lib/$ABI"
 
 echo "Compiling Kotlin host (dev.rune)..."
 kotlinc -cp "$ANDROID_JAR" -jvm-target 11 -d "$OUT/classes.jar" "$KOTLIN_HOST"/*.kt
 
+KOTLINC_BIN="$(command -v kotlinc || true)"
+if [ -z "$KOTLINC_BIN" ]; then
+  echo "Kotlin compiler (kotlinc) is required to build the Android host" >&2
+  exit 1
+fi
+KOTLINC_REAL="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$KOTLINC_BIN")"
+KOTLIN_HOME="$(cd "$(dirname "$KOTLINC_REAL")/.." && pwd)"
 KOTLIN_STDLIB=""
-KOTLINC_BIN="$(command -v kotlinc)"
-KOTLIN_HOME="$(cd "$(dirname "$KOTLINC_BIN")/.." && pwd)"
-if [ -f "$KOTLIN_HOME/lib/kotlin-stdlib.jar" ]; then
-  KOTLIN_STDLIB="$KOTLIN_HOME/lib/kotlin-stdlib.jar"
-elif [ -f "$KOTLIN_HOME/libexec/lib/kotlin-stdlib.jar" ]; then
-  KOTLIN_STDLIB="$KOTLIN_HOME/libexec/lib/kotlin-stdlib.jar"
+for candidate in \
+  "$KOTLIN_HOME/lib/kotlin-stdlib.jar" \
+  "$KOTLIN_HOME/libexec/lib/kotlin-stdlib.jar" \
+  "/usr/share/kotlin/kotlinc/lib/kotlin-stdlib.jar" \
+  "/usr/share/java/kotlin-stdlib.jar"; do
+  if [ -f "$candidate" ]; then
+    KOTLIN_STDLIB="$candidate"
+    break
+  fi
+done
+if [ -z "$KOTLIN_STDLIB" ]; then
+  for search_root in "$KOTLIN_HOME" /usr/share/kotlin /usr/share/java /usr/local/share /opt "$HOME/.sdkman/candidates/kotlin"; do
+    if [ -d "$search_root" ]; then
+      KOTLIN_STDLIB="$(find "$search_root" -type f \( -name 'kotlin-stdlib.jar' -o -name 'kotlin-stdlib-[0-9]*.jar' \) -print -quit 2>/dev/null || true)"
+      [ -z "$KOTLIN_STDLIB" ] || break
+    fi
+  done
+fi
+if [ -z "$KOTLIN_STDLIB" ]; then
+  echo "Kotlin standard library not found; refusing to package an APK that will crash at launch" >&2
+  exit 1
+fi
+if ! jar tf "$KOTLIN_STDLIB" | grep -qx 'kotlin/jvm/internal/Intrinsics.class'; then
+  echo "Kotlin standard library is missing kotlin.jvm.internal.Intrinsics: $KOTLIN_STDLIB" >&2
+  exit 1
 fi
 
-D8_INPUTS=("$OUT/classes.jar")
-if [ -n "$KOTLIN_STDLIB" ]; then
-  D8_INPUTS+=("$KOTLIN_STDLIB")
+D8_INPUTS=("$OUT/classes.jar" "$KOTLIN_STDLIB")
+for optional_stdlib in "$KOTLIN_HOME/lib/kotlin-stdlib-jdk7.jar" "$KOTLIN_HOME/lib/kotlin-stdlib-jdk8.jar"; do
+  if [ -f "$optional_stdlib" ]; then
+    D8_INPUTS+=("$optional_stdlib")
+  fi
+done
+"$BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --min-api 26 --output "$OUT/dex" "\${D8_INPUTS[@]}"
+if ! strings "$OUT/dex/classes.dex" | grep -Fq 'Lkotlin/jvm/internal/Intrinsics;'; then
+  echo "Kotlin runtime was not included in classes.dex" >&2
+  exit 1
 fi
-
-"$BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --min-api 26 --output "$OUT/dex" "${D8_INPUTS[@]}"
 
 echo "Packaging APK..."
-"$BUILD_TOOLS/aapt2" link -I "$ANDROID_JAR" --manifest "$ROOT/apps/android/AndroidManifest.xml" -o "$OUT/unaligned.apk"
+"$BUILD_TOOLS/aapt2" compile --dir "$ROOT/apps/android/src/main/res" -o "$OUT/resources.zip"
+"$BUILD_TOOLS/aapt2" link -I "$ANDROID_JAR" --manifest "$ROOT/apps/android/AndroidManifest.xml" -R "$OUT/resources.zip" --auto-add-overlay -o "$OUT/unaligned.apk"
 
 cp "$OUT/dex/classes.dex" "$OUT/apk/classes.dex"
 cp "$SO_PATH" "$OUT/apk/lib/$ABI/lib${LIB_STEM}.so"
@@ -165,7 +197,7 @@ keytool -genkeypair -noprompt \
   -keyalg RSA -keysize 2048 -validity 10000 \
   -dname "CN=flessan/desktop Preview,O=flessan/desktop,C=US" >/dev/null 2>&1
 
-APK="$OUT/${PKG}-${ABI}.apk"
+APK="$OUT/flessan-desktop-${ABI}.apk"
 "$BUILD_TOOLS/apksigner" sign \
   --ks "$KEYSTORE" \
   --ks-pass pass:android \

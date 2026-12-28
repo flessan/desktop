@@ -6,9 +6,9 @@ BIN="${1:?binary required}"
 VERSION="${2:?version required}"
 OUT="${3:?output path required}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-ICO="$ROOT/apps/desktop/assets/graft.ico"
+WEBP="$ROOT/apps/desktop/assets/desktop.webp"
 test -f "$BIN"
-test -f "$ICO"
+test -f "$WEBP"
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
@@ -38,29 +38,22 @@ cat > "$APP/Contents/Info.plist" <<EOF
 </plist>
 EOF
 
-python3 - "$ICO" "$WORK/icon.iconset" "$WORK/big.png" <<'PY'
-import struct, sys, os
-ico_path, iconset, big_png = sys.argv[1:]
-data = open(ico_path, "rb").read()
-_, _, count = struct.unpack("<HHH", data[:6])
-os.makedirs(iconset, exist_ok=True)
-by_size = {}
-for i in range(count):
-    width, height, _colors, _reserved, _planes, _bpp, size, offset = struct.unpack("<BBBBHHII", data[6+i*16:6+(i+1)*16])
-    by_size[width or 256] = data[offset:offset+size]
-exact = {16:"icon_16x16.png",32:"icon_16x16@2x.png",64:"icon_32x32@2x.png",128:"icon_128x128.png",256:"icon_128x128@2x.png"}
-missing = [size for size in exact if size not in by_size]
-if missing:
-    raise SystemExit(f"ICO missing required sizes: {missing}")
-for size, name in exact.items():
-    open(os.path.join(iconset, name), "wb").write(by_size[size])
-open(big_png, "wb").write(by_size[256])
-PY
-
-sips -z 32 32 "$WORK/big.png" --out "$WORK/icon.iconset/icon_32x32.png" >/dev/null
-sips -z 256 256 "$WORK/big.png" --out "$WORK/icon.iconset/icon_256x256.png" >/dev/null
-sips -z 512 512 "$WORK/big.png" --out "$WORK/icon.iconset/icon_512x512.png" >/dev/null
-sips -z 512 512 "$WORK/big.png" --out "$WORK/icon.iconset/icon_256x256@2x.png" >/dev/null
+dwebp "$WEBP" -o "$WORK/source.png" >/dev/null
+mkdir -p "$WORK/icon.iconset"
+while read -r size name; do
+  sips -z "$size" "$size" "$WORK/source.png" --out "$WORK/icon.iconset/$name" >/dev/null
+done <<'SIZES'
+16 icon_16x16.png
+32 icon_16x16@2x.png
+32 icon_32x32.png
+64 icon_32x32@2x.png
+128 icon_128x128.png
+256 icon_128x128@2x.png
+256 icon_256x256.png
+512 icon_256x256@2x.png
+512 icon_512x512.png
+1024 icon_512x512@2x.png
+SIZES
 iconutil -c icns "$WORK/icon.iconset" -o "$APP/Contents/Resources/Desktop.icns"
 
 # Ad-hoc signed only; this bundle is not notarized.

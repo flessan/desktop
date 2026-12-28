@@ -159,9 +159,9 @@ pub fn detail_pane(s: &AppState, t: &GitTheme) -> El {
         )
 }
 
-
 /// Android's single-pane commit detail. The changed-file list sits above the diff instead of
 /// forcing the desktop's side-by-side split onto a phone.
+#[cfg(target_os = "android")]
 pub fn mobile_detail_pane(s: &AppState, t: &GitTheme) -> El {
     let Some(details) = s.commit_details.as_ref() else {
         return empty_detail(t);
@@ -190,16 +190,10 @@ pub fn mobile_detail_pane(s: &AppState, t: &GitTheme) -> El {
         .child(header)
         .child(commit_files(s, t, details).w_full().h(file_list_height))
         .child(
-            diff_view::render_file_diff(
-                s,
-                t,
-                active_file,
-                s.commit_file_diff.as_ref(),
-                false,
-            )
-            .w_full()
-            .grow(1.0)
-            .min_h(0.0),
+            diff_view::render_file_diff(s, t, active_file, s.commit_file_diff.as_ref(), false)
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0),
         )
 }
 
@@ -703,7 +697,9 @@ fn commit_row(
         s.select_commit(press_sha.clone(), mods.cmd || mods.ctrl, mods.shift);
         load_visible_commit(s, &press_rows, &press_sha);
         #[cfg(target_os = "android")]
-        { s.mobile_detail_open = true; }
+        {
+            s.mobile_detail_open = true;
+        }
     });
 
     let drag_sha = sha.clone();

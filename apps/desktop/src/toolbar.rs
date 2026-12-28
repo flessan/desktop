@@ -537,6 +537,7 @@ pub fn push_or_publish(s: &mut AppState) {
 }
 
 /// Perform the toolbar's current network action (publish, pull, push, or fetch).
+#[cfg(target_os = "android")]
 pub fn sync_now(s: &mut AppState) {
     if s.progress.is_some() {
         return;
@@ -544,7 +545,6 @@ pub fn sync_now(s: &mut AppState) {
     let action = SyncAction::current(s);
     perform(s, action);
 }
-
 
 fn perform(s: &mut AppState, action: SyncAction) {
     match action {

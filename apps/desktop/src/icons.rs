@@ -243,6 +243,7 @@ pub static ISSUE_OPENED: Icon = Icon {
     body: r#"<path fill="currentColor" fill-rule="evenodd" d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/>"#,
 };
 
+#[cfg(target_os = "android")]
 pub static CHEVRON_LEFT: Icon = Icon {
     name: "octicon-chevron-left",
     view: 16.0,

@@ -22,9 +22,11 @@ use crate::state::{
     SidebarTab,
 };
 use crate::theme::{
-    FONT_LG, FONT_SM_MEDIUM, FONT_SM_SEMIBOLD, FONT_UI, FONT_UI_MEDIUM, FONT_UI_SEMIBOLD,
-    HOVER_IN, HOVER_OUT, SIDEBAR_MAX_W, SIDEBAR_MIN_W, SPRING_TAB, TAB_BAR_HEIGHT,
+    FONT_SM_MEDIUM, FONT_SM_SEMIBOLD, FONT_UI_SEMIBOLD, HOVER_IN, HOVER_OUT, SIDEBAR_MAX_W,
+    SIDEBAR_MIN_W, SPRING_TAB, TAB_BAR_HEIGHT,
 };
+#[cfg(target_os = "android")]
+use crate::theme::{FONT_LG, FONT_UI, FONT_UI_MEDIUM};
 
 type SceneEntry = (&'static str, fn(&mut AppState));
 
@@ -112,9 +114,13 @@ fn setup(s: &mut AppState, waker: Waker) {
             .map(std::path::PathBuf::from)
             .or_else(|| {
                 #[cfg(target_os = "android")]
-                { Some(std::path::PathBuf::from("/storage/emulated/0")) }
+                {
+                    Some(std::path::PathBuf::from("/storage/emulated/0"))
+                }
                 #[cfg(not(target_os = "android"))]
-                { std::env::current_dir().ok() }
+                {
+                    std::env::current_dir().ok()
+                }
             });
         s.send_bg(BgCommand::BootstrapApp { initial_path });
     }
@@ -589,20 +595,14 @@ fn on_key(s: &mut AppState, key: &KeyEvent, tx: &mut Tx) -> bool {
     match &key.key {
         Key::Escape => {
             if s.close_overlays() {
-                true
-            } else {
-                #[cfg(target_os = "android")]
-                {
-                    if s.mobile_detail_open {
-                        s.mobile_detail_open = false;
-                        true
-                    } else {
-                        false
-                    }
-                }
-                #[cfg(not(target_os = "android"))]
-                { false }
+                return true;
             }
+            #[cfg(target_os = "android")]
+            if s.mobile_detail_open {
+                s.mobile_detail_open = false;
+                return true;
+            }
+            false
         },
         Key::Command('z') if !shift && !foreign => {
             // Undo the last commit, as GitHub Desktop's banner does. A focused text field has
@@ -947,12 +947,14 @@ fn desktop_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     root
 }
 
-
 #[cfg(target_os = "android")]
 fn mobile_toolbar(s: &AppState, t: &theme::GitTheme) -> El {
     let repo = s.selected_repo();
-    let repo_name = repo.map(|r| r.display_name()).unwrap_or_else(|| "Choose repository".into());
-    let branch_name = repo.map(|_| s.current_branch_name().to_string())
+    let repo_name = repo
+        .map(|r| r.display_name())
+        .unwrap_or_else(|| "Choose repository".into());
+    let branch_name = repo
+        .map(|_| s.current_branch_name().to_string())
         .unwrap_or_else(|| "Open a Git repository".into());
     let repo_glyph = if repo.is_some_and(|r| r.is_private) {
         &icons::LOCK
@@ -988,8 +990,17 @@ fn mobile_toolbar(s: &AppState, t: &theme::GitTheme) -> El {
                         .grow(1.0)
                         .min_w(0.0)
                         .gap(1.0)
-                        .child(text(repo_name).font(FONT_UI_SEMIBOLD).color(t.toolbar_text).truncate())
-                        .child(text("flessan/desktop").font(theme::FONT_XS).color(t.toolbar_secondary)),
+                        .child(
+                            text(repo_name)
+                                .font(FONT_UI_SEMIBOLD)
+                                .color(t.toolbar_text)
+                                .truncate(),
+                        )
+                        .child(
+                            text("flessan/desktop")
+                                .font(theme::FONT_XS)
+                                .color(t.toolbar_secondary),
+                        ),
                 )
                 .child(rune::icon(&icons::CHEVRON_DOWN, 13.0).color(t.toolbar_secondary)),
         )
@@ -1002,7 +1013,11 @@ fn mobile_toolbar(s: &AppState, t: &theme::GitTheme) -> El {
                 .fill(t.toolbar_bg)
                 .border(1.0, t.border)
                 .hover_fill(t.toolbar_hover_bg)
-                .cursor(if s.progress.is_some() { Cursor::Default } else { Cursor::Pointer })
+                .cursor(if s.progress.is_some() {
+                    Cursor::Default
+                } else {
+                    Cursor::Pointer
+                })
                 .on_press(|s: &mut AppState| toolbar::sync_now(s))
                 .child(rune::icon(&icons::SYNC, 19.0).color(t.toolbar_text)),
         )
@@ -1018,7 +1033,9 @@ fn mobile_toolbar(s: &AppState, t: &theme::GitTheme) -> El {
                 .cursor(Cursor::Pointer)
                 .on_press(|s: &mut AppState| {
                     s.foldout = Foldout::None;
-                    s.dialog = Dialog::Preferences { tab: SettingsTab::Accounts };
+                    s.dialog = Dialog::Preferences {
+                        tab: SettingsTab::Accounts,
+                    };
                 })
                 .child(rune::icon(&icons::GEAR, 19.0).color(t.toolbar_text)),
         );
@@ -1034,7 +1051,11 @@ fn mobile_toolbar(s: &AppState, t: &theme::GitTheme) -> El {
         .fill(t.toolbar_bg)
         .border(1.0, t.border)
         .hover_fill(t.toolbar_hover_bg)
-        .cursor(if repo.is_some() { Cursor::Pointer } else { Cursor::Default })
+        .cursor(if repo.is_some() {
+            Cursor::Pointer
+        } else {
+            Cursor::Default
+        })
         .on_press(|s: &mut AppState| {
             if s.selected_repo().is_some() {
                 s.toggle_foldout(Foldout::Branches);
@@ -1067,7 +1088,12 @@ fn mobile_toolbar(s: &AppState, t: &theme::GitTheme) -> El {
                 .cursor(Cursor::Pointer)
                 .on_press(|s: &mut AppState| s.toggle_foldout(Foldout::Worktrees))
                 .child(rune::icon(&icons::WORKTREE, 16.0).color(t.toolbar_secondary))
-                .child(text(toolbar::active_worktree_name(s)).font(FONT_SM_MEDIUM).color(t.toolbar_text).truncate())
+                .child(
+                    text(toolbar::active_worktree_name(s))
+                        .font(FONT_SM_MEDIUM)
+                        .color(t.toolbar_text)
+                        .truncate(),
+                ),
         );
         bottom_row = bottom_row.child(branch_button.grow(1.0).min_w(0.0));
     } else {
@@ -1099,14 +1125,22 @@ fn mobile_tab_button(
         .center()
         .gap(2.0)
         .radius(11.0)
-        .fill(if active { t.box_selected_bg } else { rune::Color::TRANSPARENT })
+        .fill(if active {
+            t.box_selected_bg
+        } else {
+            rune::Color::TRANSPARENT
+        })
         .hover_fill(t.box_hover_bg)
         .cursor(Cursor::Pointer)
         .on_press(on_press)
         .child(rune::icon(glyph, 18.0).color(if active { t.accent } else { t.text_secondary }))
         .child(
             text(label)
-                .font(if active { FONT_SM_SEMIBOLD } else { FONT_SM_MEDIUM })
+                .font(if active {
+                    FONT_SM_SEMIBOLD
+                } else {
+                    FONT_SM_MEDIUM
+                })
                 .color(if active { t.text } else { t.text_secondary }),
         )
 }
@@ -1201,7 +1235,11 @@ fn mobile_detail_header(s: &AppState, t: &theme::GitTheme) -> El {
     };
     let subtitle = match s.active_tab {
         SidebarTab::Changes => s.active_change_path.as_deref().unwrap_or("Selected file"),
-        SidebarTab::History => s.selected_commit_shas.first().map(|sha| &sha[..sha.len().min(10)]).unwrap_or("Selected commit"),
+        SidebarTab::History => s
+            .selected_commit_shas
+            .first()
+            .map(|sha| &sha[..sha.len().min(10)])
+            .unwrap_or("Selected commit"),
     };
     row()
         .key("mobile-detail-header")
@@ -1220,7 +1258,7 @@ fn mobile_detail_header(s: &AppState, t: &theme::GitTheme) -> El {
                 .hover_fill(t.box_hover_bg)
                 .cursor(Cursor::Pointer)
                 .on_press(|s: &mut AppState| s.mobile_detail_open = false)
-                .child(rune::icon(&icons::CHEVRON_RIGHT, 18.0).color(t.text).rotate(180.0)),
+                .child(rune::icon(&icons::CHEVRON_LEFT, 18.0).color(t.text)),
         )
         .child(
             col()
@@ -1228,7 +1266,12 @@ fn mobile_detail_header(s: &AppState, t: &theme::GitTheme) -> El {
                 .min_w(0.0)
                 .gap(1.0)
                 .child(text(title).font(FONT_UI_SEMIBOLD).color(t.text))
-                .child(text(subtitle.to_string()).font(theme::FONT_XS).color(t.text_secondary).truncate()),
+                .child(
+                    text(subtitle.to_string())
+                        .font(theme::FONT_XS)
+                        .color(t.text_secondary)
+                        .truncate(),
+                ),
         )
 }
 
@@ -1302,9 +1345,13 @@ fn mobile_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
 
 fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     #[cfg(target_os = "android")]
-    { mobile_view(s, cx) }
+    {
+        mobile_view(s, cx)
+    }
     #[cfg(not(target_os = "android"))]
-    { desktop_view(s, cx) }
+    {
+        desktop_view(s, cx)
+    }
 }
 
 /// Launch the application. Shared by the desktop `graft` binary and the Android

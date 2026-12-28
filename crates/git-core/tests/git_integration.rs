@@ -20,7 +20,7 @@ impl TestRepo {
     fn new() -> Self {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let path = std::env::temp_dir().join(format!("git-core-test-{}-{id}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
+        drop(std::fs::remove_dir_all(&path));
         std::fs::create_dir_all(&path).expect("create temp dir");
         let repo = Self { path };
         repo.git(&["init", "-b", "main"]);
@@ -73,7 +73,7 @@ impl TestRepo {
 
 impl Drop for TestRepo {
     fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.path);
+        drop(std::fs::remove_dir_all(&self.path));
     }
 }
 
@@ -249,7 +249,7 @@ fn worktree_create_and_remove() {
         "{}-linked",
         repo.path.file_name().unwrap().to_string_lossy()
     ));
-    let _ = std::fs::remove_dir_all(&worktree_path);
+    drop(std::fs::remove_dir_all(&worktree_path));
 
     git_core::branch_ops::create_worktree(&repo.path, &worktree_path, "linked-branch", true, None)
         .expect("create worktree");

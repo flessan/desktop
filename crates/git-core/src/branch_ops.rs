@@ -708,27 +708,29 @@ mod tests {
 
     #[test]
     fn parse_tracking_ahead_behind() {
+        // `%(upstream:track)` emits the bracketed counts without the branch name.
         assert_eq!(
-            parse_ahead_behind("[origin/main: ahead 2, behind 3]"),
+            parse_ahead_behind("[ahead 2, behind 3]"),
             Some(AheadBehind {
                 ahead: 2,
                 behind: 3
             })
         );
         assert_eq!(
-            parse_ahead_behind("[origin/main: ahead 1]"),
+            parse_ahead_behind("[ahead 1]"),
             Some(AheadBehind {
                 ahead: 1,
                 behind: 0
             })
         );
         assert_eq!(
-            parse_ahead_behind("[origin/main: behind 4]"),
+            parse_ahead_behind("[behind 4]"),
             Some(AheadBehind {
                 ahead: 0,
                 behind: 4
             })
         );
-        assert_eq!(parse_ahead_behind("[origin/main]"), None);
+        assert_eq!(parse_ahead_behind("[gone]"), None);
+        assert_eq!(parse_ahead_behind(""), None);
     }
 }

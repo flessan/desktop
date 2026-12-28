@@ -331,7 +331,8 @@ mod tests {
 
     #[test]
     fn parses_branch_headers_and_ahead_behind() {
-        let out = b"# branch.oid abc123\n# branch.head feature/x\n# branch.upstream origin/feature/x\n# branch.ab +2 -3\n1 .M N... 100644 100644 100644 abc abc file.txt\0";
+        // In `-z` output every record — headers included — is NUL-terminated.
+        let out = b"# branch.oid abc123\0# branch.head feature/x\0# branch.upstream origin/feature/x\0# branch.ab +2 -3\01 .M N... 100644 100644 100644 abc abc file.txt\0";
         let status = status_of(out);
         assert_eq!(status.current_branch.as_deref(), Some("feature/x"));
         assert_eq!(status.upstream.as_deref(), Some("origin/feature/x"));
@@ -346,7 +347,7 @@ mod tests {
 
     #[test]
     fn detached_head_is_reported() {
-        let out = b"# branch.oid abc123\n# branch.head (detached)\n1 .M N... 100644 100644 100644 abc abc file.txt\0";
+        let out = b"# branch.oid abc123\0# branch.head (detached)\01 .M N... 100644 100644 100644 abc abc file.txt\0";
         let status = status_of(out);
         assert!(status.is_detached);
         assert_eq!(status.current_branch, None);
@@ -354,7 +355,7 @@ mod tests {
 
     #[test]
     fn unborn_head_is_reported() {
-        let out = b"# branch.oid (initial)\n# branch.head main\n? new-file.txt\0";
+        let out = b"# branch.oid (initial)\0# branch.head main\0? new-file.txt\0";
         let status = status_of(out);
         assert!(status.is_unborn);
         assert_eq!(status.current_branch.as_deref(), Some("main"));

@@ -1132,19 +1132,21 @@ mod tests {
 
     /// A small two-hunk patch: the first hunk removes one line and adds two, the
     /// second hunk only has context. Written by hand so every line number is known.
-    const PATCH: &str = "diff --git a/file.txt b/file.txt\n\
-                         --- a/file.txt\n\
-                         +++ b/file.txt\n\
-                         @@ -1,4 +1,5 @@\n\
-                         context one\n\
-                         -old line\n\
-                         +new line one\n\
-                         +new line two\n\
-                         context two\n\
-                         @@ -10,3 +10,3 @@\n\
-                         context a\n\
-                         context b\n\
-                         context c\n";
+    const PATCH: &str = concat!(
+        "diff --git a/file.txt b/file.txt\n",
+        "--- a/file.txt\n",
+        "+++ b/file.txt\n",
+        "@@ -1,4 +1,5 @@\n",
+        " context one\n",
+        "-old line\n",
+        "+new line one\n",
+        "+new line two\n",
+        " context two\n",
+        "@@ -10,3 +10,3 @@\n",
+        " context a\n",
+        " context b\n",
+        " context c\n",
+    );
 
     fn text_diff() -> FileDiffData {
         let data = parse_unified_diff(PATCH, "file.txt", None, FileStatusKind::Modified);
@@ -1326,17 +1328,19 @@ mod tests {
     fn hunk_header_accounts_for_line_offset_across_hunks() {
         // Two hunks with a change in each; the second hunk's post-image start must
         // be shifted by the first hunk's net line change (+1).
-        let patch_two_hunks = "diff --git a/f b/f\n\
-                               --- a/f\n\
-                               +++ b/f\n\
-                               @@ -1,2 +1,3 @@\n\
-                               a\n\
-                               +added\n\
-                               b\n\
-                               @@ -5,2 +5,2 @@\n\
-                               c\n\
-                               -gone\n\
-                               d\n";
+        let patch_two_hunks = concat!(
+            "diff --git a/f b/f\n",
+            "--- a/f\n",
+            "+++ b/f\n",
+            "@@ -1,2 +1,3 @@\n",
+            " a\n",
+            "+added\n",
+            " b\n",
+            "@@ -5,2 +5,2 @@\n",
+            " c\n",
+            "-gone\n",
+            " d\n",
+        );
         let data = parse_unified_diff(patch_two_hunks, "f", None, FileStatusKind::Modified);
         let patch = build_partial_patch(&data, &LineSelection::All, false).expect("patch");
         assert!(patch.contains("@@ -1,2 +1,3 @@"));
@@ -1345,14 +1349,16 @@ mod tests {
 
     #[test]
     fn no_newline_marker_is_preserved() {
-        let patch = "diff --git a/f b/f\n\
-                     --- a/f\n\
-                     +++ b/f\n\
-                     @@ -1 +1 @@\n\
-                     -old\n\
-                     \\ No newline at end of file\n\
-                     +new\n\
-                     \\ No newline at end of file\n";
+        let patch = concat!(
+            "diff --git a/f b/f\n",
+            "--- a/f\n",
+            "+++ b/f\n",
+            "@@ -1 +1 @@\n",
+            "-old\n",
+            "\\ No newline at end of file\n",
+            "+new\n",
+            "\\ No newline at end of file\n",
+        );
         let data = parse_unified_diff(patch, "f", None, FileStatusKind::Modified);
         let FileDiffKind::Text { hunks, .. } = &data.kind else {
             panic!("expected text diff");

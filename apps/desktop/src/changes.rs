@@ -710,7 +710,9 @@ fn press_change_row(s: &mut AppState, path: String, mods: Mods) {
     {
         s.select_change_file(only);
         #[cfg(target_os = "android")]
-        { s.mobile_detail_open = true; }
+        {
+            s.mobile_detail_open = true;
+        }
     }
 }
 

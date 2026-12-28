@@ -594,15 +594,13 @@ fn on_key(s: &mut AppState, key: &KeyEvent, tx: &mut Tx) -> bool {
     let foreign = key.mods.alt || (cfg!(target_os = "macos") && key.mods.ctrl);
     match &key.key {
         Key::Escape => {
-            if s.close_overlays() {
-                return true;
-            }
+            let overlays_closed = s.close_overlays();
             #[cfg(target_os = "android")]
-            if s.mobile_detail_open {
+            if !overlays_closed && s.mobile_detail_open {
                 s.mobile_detail_open = false;
                 return true;
             }
-            false
+            overlays_closed
         },
         Key::Command('z') if !shift && !foreign => {
             // Undo the last commit, as GitHub Desktop's banner does. A focused text field has

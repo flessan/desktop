@@ -17,28 +17,30 @@ pub fn copy_to_clipboard(text: &str) {
     ))]
     let cmd = ("wl-copy", &[][..]);
 
-    let spawn_copy = |prog: &str, args: &[&str]| -> bool {
-        let Ok(mut child) = std::process::Command::new(prog)
-            .args(args)
-            .stdin(std::process::Stdio::piped())
-            .spawn()
-        else {
-            return false;
-        };
-        if let Some(mut stdin) = child.stdin.take()
-            && let Err(err) = std::io::Write::write_all(&mut stdin, text.as_bytes())
-        {
-            tracing::warn!(%err, "clipboard write failed");
-        }
-        child.wait().is_ok_and(|st| st.success())
-    };
-
     #[cfg(not(target_os = "android"))]
-    if !spawn_copy(cmd.0, cmd.1) {
-        #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
-        {
-            if !spawn_copy("xclip", &["-selection", "clipboard"]) {
-                _ = spawn_copy("xsel", &["--clipboard", "--input"]);
+    {
+        let spawn_copy = |prog: &str, args: &[&str]| -> bool {
+            let Ok(mut child) = std::process::Command::new(prog)
+                .args(args)
+                .stdin(std::process::Stdio::piped())
+                .spawn()
+            else {
+                return false;
+            };
+            if let Some(mut stdin) = child.stdin.take()
+                && let Err(err) = std::io::Write::write_all(&mut stdin, text.as_bytes())
+            {
+                tracing::warn!(%err, "clipboard write failed");
+            }
+            child.wait().is_ok_and(|st| st.success())
+        };
+
+        if !spawn_copy(cmd.0, cmd.1) {
+            #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+            {
+                if !spawn_copy("xclip", &["-selection", "clipboard"]) {
+                    _ = spawn_copy("xsel", &["--clipboard", "--input"]);
+                }
             }
         }
     }

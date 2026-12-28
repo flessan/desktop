@@ -37,7 +37,7 @@ PY
 cat > "$DIR/desktop.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
-Name=Flessan Desktop
+Name=flessan/desktop
 GenericName=Git Client
 Comment=Native Git client built with Rust and Rune
 Exec=desktop
@@ -48,7 +48,7 @@ StartupWMClass=io.github.flessan.desktop
 EOF
 
 cat > "$DIR/README.linux.txt" <<EOF
-Flessan Desktop $VERSION (linux-$ARCH)
+flessan/desktop $VERSION (linux-$ARCH)
 
 Per-user installation:
   install -Dm755 desktop ~/.local/bin/desktop

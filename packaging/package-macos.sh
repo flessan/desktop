@@ -26,8 +26,8 @@ cat > "$APP/Contents/Info.plist" <<EOF
   <key>CFBundleExecutable</key><string>desktop</string>
   <key>CFBundleIdentifier</key><string>io.github.flessan.desktop</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
-  <key>CFBundleName</key><string>Flessan Desktop</string>
-  <key>CFBundleDisplayName</key><string>Flessan Desktop</string>
+  <key>CFBundleName</key><string>flessan/desktop</string>
+  <key>CFBundleDisplayName</key><string>flessan/desktop</string>
   <key>CFBundleIconFile</key><string>Desktop</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>$SHORTVER</string>

@@ -14,7 +14,7 @@ try {
     Copy-Item $Binary (Join-Path $Dir 'desktop.exe')
     Copy-Item (Join-Path $Root 'apps/desktop/assets/graft.ico') (Join-Path $Dir 'desktop.ico')
     $readme = @"
-Flessan Desktop $Version (windows-x64)
+flessan/desktop $Version (windows-x64)
 
 Manual install: extract this archive anywhere and run desktop.exe.
 For a shortcut, use desktop.ico as the shortcut icon.

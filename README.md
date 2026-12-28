@@ -1,47 +1,98 @@
-# Graft
+# Flessan Desktop
 
-This was an experiment to see if an Agent Swarm (DeepSeek v4.1) could rebuild Github Desktop but using Rune. This was done in a single night and is not polished at all
+[![CI](https://github.com/flessan/desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/flessan/desktop/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/flessan/desktop?display_name=tag)](https://github.com/flessan/desktop/releases/latest)
 
-A native, GPU-rendered recreation of GitHub Desktop built in Rust with [Rune](https://github.com/anomalyco/rune) for macOS, Windows, and Linux.
+Flessan Desktop is an experimental native Git client inspired by GitHub Desktop. It is built in Rust with [Rune](https://github.com/anomalyco/rune), and targets macOS, Windows, and Linux.
 
-Mirrors GitHub Desktop's 1:1 layout and workflow (50px toolbar, Changes/History sidebar, interactive partial-staging diff gutter, slide-down foldouts, 3-column History pane, worktrees, pull requests, and conflict resolution) using the Rune design system (`Inter` + `IBM Plex Mono`, flat hairlines, and critically-damped springs).
+This is an independent project and is not affiliated with or endorsed by GitHub. The desktop application began as a fork of [Graft](https://github.com/anomalyco/graft); this repository maintains the Flessan Desktop app, packaging, and release pipeline.
 
-## Highlights
+## Features
 
-- **Fast & lightweight:** ~31 MB stripped native binary (vs ~677 MB Electron bundle), zero I/O on the UI thread at launch (~6–11 ms first frame, ~0.58 ms median frame CPU, 0 ms idle draw).
-- **Changes & partial staging:** `git status --porcelain=v2 -z`, file checkboxes, interactive click/drag **line- and hunk-level partial staging** (`git apply --cached`), stashing with Stash Diff Viewer, Co-Authors, Amend, `#`/`@` autocomplete, and Undo Commit (`git reset --soft HEAD~1`).
-- **Virtualized diff viewer:** Unified and Split (side-by-side) modes, 80-language syntax highlighting (`rune-kit`), word-level intra-line diff highlights, hide whitespace, expandable context, Image Diff (2-Up, Swipe, Onion Skin, Difference), binary/submodule/large-file guards.
-- **History & commit rewriting:** Virtualized commit list, full-history search, Compare to branch (Behind / Ahead), 3-column commit details, drag-to-squash / reorder / cherry-pick, revert, reset (soft/mixed/hard), detached checkout, and tags.
-- **Branches, Worktrees & GitHub:** Branch CRUD, `git merge-tree` live conflict preview, merge / squash-merge / rebase, conflict resolver (Open in Editor / Use Ours / Use Theirs / Continue / Abort), full Git Worktrees (list, create, switch, rename, lock/unlock, delete, prune), Pull Requests & CI Check Runs (with workflow re-run), and `gh` CLI / PAT / GitHub Enterprise authentication.
-- **Cross-platform:** macOS (native traffic lights), Windows (custom rounded caption buttons), Linux (GNOME-style header controls), plus platform-native editor, terminal, clipboard, file manager, and Trash integrations.
+- **Changes and staging:** inspect working-tree changes, stage files or individual lines and hunks, stash changes, amend commits, and undo the latest commit.
+- **Diff viewer:** unified and side-by-side layouts, syntax highlighting, word-level change highlights, whitespace controls, expandable context, and image comparisons.
+- **History:** browse and search commits, compare branches, cherry-pick, reorder or squash commits, revert, reset, and work with tags.
+- **Branches and worktrees:** create, rename, switch, merge, rebase, and remove branches and worktrees, with a conflict preview and resolver.
+- **GitHub integration:** view pull requests and CI checks, open repositories on GitHub, and authenticate through GitHub CLI or a personal access token.
+- **Native desktop integration:** platform-specific window controls, editor and terminal launchers, clipboard, file manager, and Trash support.
+- **Android experiment:** the shared Rune UI can also be built as an Android debug APK. Android support is experimental.
 
-## Workspace layout
+## Downloads
 
-- `crates/git-core` — Pure Rust Git subprocess engine (`git_exec`, `status`, `diff`, `history`, `branch_ops`, `commit_ops`, `remote_ops`, `github`, `persist`, `model`).
-- `apps/desktop` — Native Rune desktop UI (`main`, `state`, `theme`, `icons`, `toolbar`, `foldouts`, `changes`, `history`, `diff_view`, `dialogs`, `worker`).
+Download the latest successful build from **[GitHub Releases](https://github.com/flessan/desktop/releases/latest)**.
 
-## Building
+| Platform | Release asset |
+| --- | --- |
+| macOS Apple silicon | `Flessan-Desktop-<version>-macos-arm64.zip` |
+| Linux ARM64 | `Flessan-Desktop-<version>-linux-arm64.tar.gz` |
+| Linux x86_64 | `Flessan-Desktop-<version>-linux-x86_64.tar.gz` |
+| Windows x64 | `Flessan-Desktop-<version>-windows-x64.zip` |
+
+### Platform notes
+
+- **macOS:** the app is ad-hoc signed and is not notarized. After moving `Desktop.app` to Applications, Gatekeeper may require `xattr -dr com.apple.quarantine /Applications/Desktop.app` or a first-launch approval through Finder.
+- **Linux:** requires a graphical X11 or Wayland session and runtime libraries for GTK 3, D-Bus, fontconfig, ALSA, udev, xkbcommon, and xkbcommon-x11. The tarball contains a per-user install guide.
+- **Windows:** the executable is unsigned, so SmartScreen may display a warning. Extract the ZIP and run `desktop.exe`.
+
+The build workflow publishes a versioned release only after all desktop platform builds and launch smoke tests pass. Each release tag includes the short commit SHA, so builds are traceable to the exact source revision.
+
+## Build from source
+
+### Requirements
+
+- Rust stable toolchain (edition 2024).
+- Git.
+- On Linux, the development packages for GTK 3, D-Bus, fontconfig, ALSA, udev, xkbcommon, xkbcommon-x11, and `pkg-config`.
+
+Clone the repository and run the app:
 
 ```sh
-cargo run --release -p graft
+git clone https://github.com/flessan/desktop.git
+cd desktop
+cargo run --release --manifest-path apps/desktop/Cargo.toml -- /path/to/repository
 ```
 
-Open a specific repository directly:
+Omit the repository path to open the current working directory:
 
 ```sh
-cargo run --release -p graft -- /path/to/repo
+cargo run --release --manifest-path apps/desktop/Cargo.toml
 ```
 
-Render headless verification snapshots:
+### Development checks
+
+Run the same core checks used by CI:
 
 ```sh
-cargo run -p graft -- --scene changes-dark --size 1280x820 --scale 2 --settle --snap out.png
+cargo fmt --all --check
+cargo test --workspace --all-targets --locked
+cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
+
+### Android debug build
+
+Android builds require the Android SDK and NDK, Kotlin compiler, and the Android build-tools utilities (`aapt2`, `d8`, `zipalign`, and `apksigner`). Set `ANDROID_NDK_LATEST_HOME` or `ANDROID_NDK_HOME` to the installed NDK directory, then run:
+
+```sh
+rustup target add x86_64-linux-android
+scripts/android-run.sh --build-only --abi x86_64
+```
+
+The generated APK is written under `target/android/graft-android/x86_64/`.
+
+## Repository layout
+
+- `crates/git-core` — Git subprocess engine, diff and history parsing, GitHub integration, and persistence.
+- `apps/desktop` — shared Rune application library and native desktop executable.
+- `apps/android` — Android entry point for the shared Rune application.
+- `packaging/` — platform packaging scripts used by release CI.
+- `.github/workflows/ci.yml` — formatting, tests, Clippy, and Android checks.
+- `.github/workflows/build.yml` — cross-platform release builds and GitHub Release publishing.
 
 ## License
 
-MIT
+MIT. See [LICENSE](LICENSE).
 
-## Fork releases (remusa/graft)
+## Acknowledgements
 
-This fork of `anomalyco/graft` exists to publish builds, which upstream does not release. `.github/workflows/build.yml` merges `upstream/main`, builds with the committed `Cargo.lock`, packages and launch-smoke-tests each platform, and publishes under a `v0.1.0-<shortsha>` tag: `Graft-<version>-macos-arm64.zip` (`Graft.app` via `packaging/package-macos.sh`, ad-hoc signed, not notarized — the zip the `graft` cask in `remusa/homebrew-tap` pins), `Graft-<version>-linux-{arm64,x86_64}.tar.gz` (mars/Omarchy + desktop Linux, via `packaging/package-linux.sh`), and `Graft-<version>-windows-x64.zip` (via `packaging/package-windows.ps1`; icon embedded by `apps/desktop/build.rs` when windres is available). Windows installs are also in the `remusa/scoop` bucket (`scoop install remusa/graft`). The app icon (`apps/desktop/assets/graft.ico`) is salvaged from `frangcisneros/graft@9d03376`; that commit itself is not taken — it does not compile (it includes a `graft-icon.png` that was never committed).
+- [Graft](https://github.com/anomalyco/graft), the original Rust/Rune Git client this project builds upon.
+- [Rune](https://github.com/anomalyco/rune), the native UI framework.

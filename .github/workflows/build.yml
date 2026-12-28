@@ -1,206 +1,91 @@
-name: Build Graft (macOS arm64)
-
-# Release producer for the remusa/graft fork. Upstream (anomalyco/graft)
-# publishes no releases — four commits, clippy-only CI — so this workflow
-# is what the personal Homebrew tap's `graft` cask ultimately pins.
-# Modelled on remusa/ladybird-builds: a scheduled poll that skips when
-# macOS, Linux (arm64 for mars + x86_64), and Windows jobs build side
-# by side; publish only
-# fires when every platform job succeeds (ladybird all-assets gate),
-# so a release never goes out half-built.
-# the current HEAD is already released, a refuse-to-overwrite publish,
-# and a failure issue instead of a LAN webhook (GitHub runners cannot
-# reach n8n.home.arpa).
-#
-# Version scheme: v<marketing>-<shortsha-of-HEAD-built>, e.g.
-# v0.1.0-b4514343. The tap updater strips the leading v, giving the cask
-# version 0.1.0-b4514343 (the pythonscad git-describe shape). Marketing
-# version comes from apps/desktop/Cargo.toml (still 0.1.0 upstream);
-# the sha is of the fork HEAD actually built, so a packaging-only
-# change still gets a fresh tag instead of colliding with the release
-# it rebuilds. No `+buildmeta` (Homebrew version tokenisation) and no
-# bare dates (same-day re-dispatch collisions).
+name: Release
 
 on:
-  schedule:
-    # Daily 07:17 UTC = 01:17 local (CST, UTC-6): off-peak, and a failure
-    # is hours old by morning rather than minutes.
-    - cron: "17 7 * * *"
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      ref:
-        description: "Fork ref to build (branch, tag, or full 40-char SHA). Empty = main after upstream sync."
-        type: string
-        default: ""
-      force:
-        description: "Rebuild even if this HEAD already has a release (publishes nothing new if the tag exists)."
-        type: boolean
-        default: false
-      selftest_failure:
-        description: "Fail immediately, to test the failure notification (no build)"
-        type: boolean
-        default: false
 
 permissions:
   contents: write
-  issues: write
 
 concurrency:
-  group: graft-build
+  group: flessan-desktop-release
   cancel-in-progress: false
 
 jobs:
   resolve:
     runs-on: ubuntu-latest
     outputs:
-      tag: ${{ steps.version.outputs.tag }}
       version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
       sha: ${{ steps.version.outputs.sha }}
-      exists: ${{ steps.existing.outputs.exists }}
-      should_build: ${{ steps.existing.outputs.should_build }}
     steps:
-      - name: Checkout fork
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
-          # Full history: the sync step merges upstream/main, and a
-          # shallow clone cannot merge what it does not have.
-          fetch-depth: 0
-          ref: ${{ github.event.inputs.ref || 'main' }}
-
-      - name: Self-test failure hook
-        if: ${{ github.event.inputs.selftest_failure == 'true' }}
-        run: |
-          echo "::error::selftest_failure requested — exercising the notify step"
-          exit 1
-
-      # NOTE: adding the `upstream` remote below makes gh(1) resolve
-      # anomalyco/graft as "the" repo (it prefers an upstream remote).
-      # Every gh call in this workflow therefore pins
-      # --repo "${{ github.repository }}" explicitly. (Run 51494125726:
-      # release creation targeted upstream and refused the local tag.)
-
-      - name: Sync upstream main
-        if: ${{ github.event.inputs.ref == '' }}
-        run: |
-          git remote add upstream https://github.com/anomalyco/graft.git
-          git fetch --no-tags upstream main
-          UPSTREAM_SHA="$(git rev-parse upstream/main)"
-          echo "upstream/main = $UPSTREAM_SHA"
-          # Our commits sit on top of upstream; merging (never rebasing)
-          # keeps that true. A conflict fails the run loudly — resolve
-          # it by hand on a branch, do not force anything.
-          BEFORE="$(git rev-parse HEAD)"
-          git merge --no-edit FETCH_HEAD
-          if [ "$(git rev-parse HEAD)" != "$BEFORE" ]; then
-            git push origin HEAD:main
-            echo "pushed upstream sync to main"
-          else
-            echo "already in sync with upstream/main"
-          fi
-
+          fetch-depth: 1
       - name: Resolve version
         id: version
+        shell: bash
         run: |
-          MARKETING="$(awk '/^version = / { gsub(/"/, "", $3); print $3; exit }' apps/desktop/Cargo.toml)"
-          test -n "$MARKETING"
-          SHORT="$(git rev-parse --short=8 HEAD)"
-          VERSION="${MARKETING}-${SHORT}"
-          TAG="v${VERSION}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "building $TAG from $(git rev-parse HEAD)"
-
-      - name: Check existing release
-        id: existing
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if gh release view --repo "${{ github.repository }}" "${{ steps.version.outputs.tag }}" >/dev/null 2>&1; then
-            echo "::notice::${{ steps.version.outputs.tag }} already released — skipping"
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            EXISTS=true
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-            EXISTS=false
-          fi
-          if [ "$EXISTS" = "true" ] && [ "${{ github.event.inputs.force }}" != "true" ]; then
-            echo "should_build=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "should_build=true" >> "$GITHUB_OUTPUT"
-          fi
+          set -euo pipefail
+          base_version="$(awk '/^version = / { gsub(/"/, "", $3); print $3; exit }' apps/desktop/Cargo.toml)"
+          test -n "$base_version"
+          short_sha="${GITHUB_SHA::8}"
+          version="${base_version}-${short_sha}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "Building Flessan Desktop $version from $GITHUB_SHA"
 
   build-macos:
     needs: resolve
-    if: ${{ needs.resolve.outputs.should_build == 'true' }}
-    runs-on: macos-15 # arm64
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
-      - name: Checkout fork
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ needs.resolve.outputs.sha }}
-
-      - name: Install Rust (stable)
-        if: needs.resolve.outputs.should_build == 'true'
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache cargo
-        if: needs.resolve.outputs.should_build == 'true'
-        uses: actions/cache@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          # Cargo.lock is committed in this fork, so the key is stable;
-          # restore-keys means a lockfile change still reuses most of it.
-          key: graft-cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          key: desktop-cargo-macos-arm64-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
-            graft-cargo-${{ runner.os }}-
-
-      - name: Build release binary
-        if: needs.resolve.outputs.should_build == 'true'
+            desktop-cargo-macos-arm64-
+      - name: Build
         run: cargo build --release --locked -p graft
-
-      - name: Package Graft.app
-        if: needs.resolve.outputs.should_build == 'true'
+      - name: Package and smoke test
+        shell: bash
         run: |
-          packaging/package-macos.sh target/release/graft \
-            "${{ needs.resolve.outputs.version }}" \
-            "dist/Graft-${{ needs.resolve.outputs.version }}-macos-arm64.zip"
-          ls -lh dist/
-
-      - name: Smoke test (bundled app launches)
-        if: needs.resolve.outputs.should_build == 'true'
-        run: |
-          # --snap is a debug-only Rune tooling mode (upstream does not
-          # enable the `tooling` feature), so a release smoke test is a
-          # launch check: start on a real git repo, require it alive
-          # after 8s, then stop it.
-          SMOKE_DIR="$(mktemp -d)"
-          ditto -x -k dist/Graft-${{ needs.resolve.outputs.version }}-macos-arm64.zip "$SMOKE_DIR"
-          git init -q "$SMOKE_DIR/repo"
-          "$SMOKE_DIR/Graft.app/Contents/MacOS/graft" "$SMOKE_DIR/repo" &
-          PID=$!
+          set -euo pipefail
+          version="${{ needs.resolve.outputs.version }}"
+          asset="Flessan-Desktop-${version}-macos-arm64.zip"
+          packaging/package-macos.sh target/release/graft "$version" "dist/$asset"
+          smoke_dir="$(mktemp -d)"
+          ditto -x -k "dist/$asset" "$smoke_dir"
+          git init -q "$smoke_dir/repo"
+          "$smoke_dir/Desktop.app/Contents/MacOS/desktop" "$smoke_dir/repo" &
+          app_pid=$!
           sleep 8
-          if kill -0 "$PID" 2>/dev/null; then
-            echo "smoke ok: Graft.app survived 8s on a live repo"
-            kill "$PID" || true
+          if kill -0 "$app_pid" 2>/dev/null; then
+            echo "macOS launch smoke test passed"
+            kill "$app_pid" || true
           else
-            echo "::error::smoke failed: Graft.app exited or crashed on launch"
+            echo "::error::Desktop.app exited during launch smoke test"
             exit 1
           fi
-
-      - name: Upload release asset
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: graft-macos-arm64-${{ needs.resolve.outputs.version }}
-          path: dist/Graft-${{ needs.resolve.outputs.version }}-macos-arm64.zip
+          name: desktop-macos-arm64
+          path: dist/Flessan-Desktop-${{ needs.resolve.outputs.version }}-macos-arm64.zip
+          if-no-files-found: error
+          retention-days: 3
 
   build-linux:
     needs: resolve
-    if: ${{ needs.resolve.outputs.should_build == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -212,204 +97,145 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
-      - name: Checkout fork
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ needs.resolve.outputs.sha }}
-
       - name: Install Linux system libraries
         run: |
-          # libxkbcommon-x11-0 is a RUNTIME dep (xkbcommon-dl dlopens
-          # libxkbcommon-x11.so under X11/Xvfb): libxkbcommon-dev does
-          # not pull it, and the smoke died with 'could not be loaded'.
           sudo apt-get update
           sudo apt-get install -y libasound2-dev libdbus-1-dev libfontconfig1-dev libgtk-3-dev libudev-dev libxkbcommon-dev libxkbcommon-x11-0 pkg-config xvfb
-
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache cargo
-        uses: actions/cache@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
         with:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: graft-cargo-linux-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
+          key: desktop-cargo-linux-${{ matrix.arch }}-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
-            graft-cargo-linux-${{ matrix.arch }}-
-
-      - name: Build release binary
+            desktop-cargo-linux-${{ matrix.arch }}-
+      - name: Build
         run: cargo build --release --locked -p graft
-
-      - name: Package tarball
+      - name: Package and smoke test
+        shell: bash
         run: |
-          packaging/package-linux.sh target/release/graft \
-            "${{ needs.resolve.outputs.version }}" "${{ matrix.arch }}" \
-            "dist/Graft-${{ needs.resolve.outputs.version }}-linux-${{ matrix.arch }}.tar.gz"
-          ls -lh dist/
-
-      - name: Smoke test (binary launches under Xvfb)
-        run: |
-          # No display on a hosted runner: xvfb-run provides one.
-          # --snap is debug-only tooling, so this is the same launch
-          # check as macOS: alive after 8s on a live repo, then stop.
-          SMOKE_DIR="$(mktemp -d)"
-          tar -xzf "dist/Graft-${{ needs.resolve.outputs.version }}-linux-${{ matrix.arch }}.tar.gz" -C "$SMOKE_DIR"
-          git init -q "$SMOKE_DIR/repo"
-          xvfb-run -a "$SMOKE_DIR"/graft-*-linux-*/graft "$SMOKE_DIR/repo" &
-          PID=$!
+          set -euo pipefail
+          version="${{ needs.resolve.outputs.version }}"
+          arch="${{ matrix.arch }}"
+          asset="Flessan-Desktop-${version}-linux-${arch}.tar.gz"
+          packaging/package-linux.sh target/release/graft "$version" "$arch" "dist/$asset"
+          smoke_dir="$(mktemp -d)"
+          tar -xzf "dist/$asset" -C "$smoke_dir"
+          git init -q "$smoke_dir/repo"
+          app_bin="$smoke_dir/desktop-${version}-linux-${arch}/desktop"
+          xvfb-run -a "$app_bin" "$smoke_dir/repo" &
+          app_pid=$!
           sleep 8
-          if kill -0 "$PID" 2>/dev/null; then
-            echo "smoke ok: graft survived 8s on a live repo"
-            kill "$PID" || true
+          if kill -0 "$app_pid" 2>/dev/null; then
+            echo "Linux launch smoke test passed ($arch)"
+            kill "$app_pid" || true
             sleep 1
-            pkill -x graft || true
+            pkill -x desktop || true
           else
-            echo "::error::smoke failed: graft exited or crashed on launch"
+            echo "::error::desktop exited during launch smoke test ($arch)"
             exit 1
           fi
-
-      - name: Upload release asset
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: graft-linux-${{ matrix.arch }}-${{ needs.resolve.outputs.version }}
-          path: dist/Graft-${{ needs.resolve.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
+          name: desktop-linux-${{ matrix.arch }}
+          path: dist/Flessan-Desktop-${{ needs.resolve.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
+          if-no-files-found: error
+          retention-days: 3
 
   build-windows:
     needs: resolve
-    if: ${{ needs.resolve.outputs.should_build == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - name: Checkout fork
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ needs.resolve.outputs.sha }}
-
-      - name: Install Rust (stable)
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache cargo
-        uses: actions/cache@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/cache@v4
         with:
           path: |
-            ~/.cargo/registry
-            ~/.cargo/git
+            ~\.cargo\registry
+            ~\.cargo\git
             target
-          key: graft-cargo-windows-x64-${{ hashFiles('Cargo.lock') }}
+          key: desktop-cargo-windows-x64-${{ hashFiles('Cargo.lock') }}
           restore-keys: |
-            graft-cargo-windows-x64-
-
-      - name: Build release binary
+            desktop-cargo-windows-x64-
+      - name: Build
         run: cargo build --release --locked -p graft
-
-      - name: Package zip
+      - name: Package and smoke test
         shell: pwsh
         run: |
-          & packaging/package-windows.ps1 target/release/graft.exe `
-            "${{ needs.resolve.outputs.version }}" `
-            "dist/Graft-${{ needs.resolve.outputs.version }}-windows-x64.zip"
-          Get-ChildItem dist/
-
-      - name: Smoke test (bundled app launches)
-        shell: pwsh
-        run: |
-          $smoke = New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\smoke"
-          Expand-Archive "dist/Graft-${{ needs.resolve.outputs.version }}-windows-x64.zip" -DestinationPath $smoke
-          git init -q "$smoke\repo"
-          $proc = Start-Process -FilePath "$smoke\graft.exe" -ArgumentList "`"$smoke\repo`"" -PassThru
+          $version = "${{ needs.resolve.outputs.version }}"
+          $asset = "Flessan-Desktop-$version-windows-x64.zip"
+          & packaging/package-windows.ps1 target/release/graft.exe $version "dist/$asset"
+          $smoke = Join-Path $env:RUNNER_TEMP "desktop-smoke"
+          New-Item -ItemType Directory -Force -Path $smoke | Out-Null
+          Expand-Archive "dist/$asset" -DestinationPath $smoke
+          git init -q (Join-Path $smoke "repo")
+          $proc = Start-Process -FilePath (Join-Path $smoke "desktop.exe") -ArgumentList "`"$smoke\repo`"" -PassThru
           Start-Sleep 8
           if (-not $proc.HasExited) {
-            Write-Host "smoke ok: graft.exe survived 8s on a live repo"
+            Write-Host "Windows launch smoke test passed"
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           } else {
-            Write-Host "::error::smoke failed: graft.exe exited or crashed on launch (exit $($proc.ExitCode))"
+            Write-Host "::error::desktop.exe exited during launch smoke test (exit $($proc.ExitCode))"
             exit 1
           }
-
-      - name: Upload release asset
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: graft-windows-x64-${{ needs.resolve.outputs.version }}
-          path: dist/Graft-${{ needs.resolve.outputs.version }}-windows-x64.zip
+          name: desktop-windows-x64
+          path: dist/Flessan-Desktop-${{ needs.resolve.outputs.version }}-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 3
 
   publish:
     needs: [resolve, build-macos, build-linux, build-windows]
-    if: ${{ needs.resolve.outputs.should_build == 'true' && needs.resolve.outputs.exists != 'true' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout fork
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ needs.resolve.outputs.sha }}
-
-      - name: Download release assets
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
-
-      - name: Publish release
+      - name: Publish latest GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          TAG="${{ needs.resolve.outputs.tag }}"
-          # Refuse to overwrite: a published tag is immutable because the
-          # tap pins its sha256. Rebuilding the same HEAD must skip
-          # (handled above), never silently replace bytes.
-          if gh release view --repo "${{ github.repository }}" "$TAG" >/dev/null 2>&1; then
-            echo "::error::$TAG already exists; refusing to overwrite"
-            exit 1
+          set -euo pipefail
+          tag="${{ needs.resolve.outputs.tag }}"
+          version="${{ needs.resolve.outputs.version }}"
+          sha="${{ needs.resolve.outputs.sha }}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; leaving its assets immutable."
+            exit 0
           fi
-          # Tag may already be on the remote if a previous run pushed it
-          # and then died before creating the release.
-          if git ls-remote --tags origin "refs/tags/$TAG" | grep -q .; then
-            echo "tag $TAG already on remote — reusing it"
-          else
-            git tag "$TAG"
-            git push origin "$TAG"
-          fi
-          gh release create --repo "${{ github.repository }}" "$TAG" \
-            "dist/Graft-${{ needs.resolve.outputs.version }}-macos-arm64.zip" \
-            "dist/Graft-${{ needs.resolve.outputs.version }}-linux-arm64.tar.gz" \
-            "dist/Graft-${{ needs.resolve.outputs.version }}-linux-x86_64.tar.gz" \
-            "dist/Graft-${{ needs.resolve.outputs.version }}-windows-x64.zip" \
-            --title "Graft $TAG" \
-            --latest \
-            --notes "Unofficial macOS arm64 build from the remusa/graft fork.
+          cat > release-notes.md <<EOF
+          ## Flessan Desktop $version
 
-          Built from \`${{ needs.resolve.outputs.sha }}\` (upstream: anomalyco/graft).
-          Ad-hoc signed, not notarized: after a manual download run
-          \`xattr -dr com.apple.quarantine /Applications/Graft.app\`
-          or right-click → Open on first launch. The personal tap
-          cask (remusa/tap/graft) handles this automatically.
+          Cross-platform release built from commit [$sha](https://github.com/$GITHUB_REPOSITORY/commit/$sha).
 
-          Upstream: https://github.com/anomalyco/graft
-          
-          Linux (arm64/x86_64) tarballs: extract and follow README.linux.txt inside for a per-user install.
-          Windows (x64 zip): unzip and run graft.exe (unsigned, SmartScreen may warn), or scoop install remusa/graft."
+          - macOS Apple silicon: `Flessan-Desktop-$version-macos-arm64.zip`
+          - Linux ARM64: `Flessan-Desktop-$version-linux-arm64.tar.gz`
+          - Linux x86_64: `Flessan-Desktop-$version-linux-x86_64.tar.gz`
+          - Windows x64: `Flessan-Desktop-$version-windows-x64.zip`
 
-  # Separate job on purpose: when the macOS job dies unacquired
-  # (runner capacity — 15m, no step runs), an in-job notify step
-  # dies with it and the failure is silent (schedule run
-  # 51608764028). A ubuntu job needing build still runs.
-  notify:
-    needs: [resolve, build-macos, build-linux, build-windows, publish]
-    if: ${{ !cancelled() && (needs.resolve.result == 'failure' || needs.build-macos.result == 'failure' || needs.build-linux.result == 'failure' || needs.build-windows.result == 'failure' || needs.publish.result == 'failure') && github.event_name == 'schedule' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Notify failure
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TITLE="Nightly build failure"
-          BODY="The scheduled Graft build failed: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-
-          Check the log, fix forward (upstream churn is the usual cause: compare against anomalyco/graft), and re-dispatch with \`ref\` set to the last known-good full SHA if upstream main is broken."
-          EXISTING="$(gh issue list --repo "${{ github.repository }}" --search "in:title $TITLE" --state open --json number --jq '.[0].number // empty')"
-          if [ -n "$EXISTING" ]; then
-            gh issue comment --repo "${{ github.repository }}" "$EXISTING" --body "Another scheduled failure: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          else
-            gh issue create --repo "${{ github.repository }}" --title "$TITLE" --body "$BODY"
-          fi
+          macOS builds are ad-hoc signed and not notarized. Windows builds are unsigned. See the repository README for platform notes and installation instructions.
+          EOF
+          gh release create "$tag" \
+            "dist/Flessan-Desktop-$version-macos-arm64.zip" \
+            "dist/Flessan-Desktop-$version-linux-arm64.tar.gz" \
+            "dist/Flessan-Desktop-$version-linux-x86_64.tar.gz" \
+            "dist/Flessan-Desktop-$version-windows-x64.zip" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$sha" \
+            --title "Flessan Desktop $version" \
+            --notes-file release-notes.md \
+            --latest

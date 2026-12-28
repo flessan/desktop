@@ -1,4 +1,4 @@
-//! Graft for Android — the same Rune app as the desktop `graft` binary, hosted in
+//! Flessan Desktop for Android — the same Rune app as the desktop `graft` binary, hosted in
 //! Rune's native Android activity (`dev.rune.RuneActivity`).
 //!
 //! Build an APK with `scripts/android-run.sh --build-only`.

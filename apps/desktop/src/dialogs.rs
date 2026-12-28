@@ -2663,7 +2663,7 @@ fn discard_changes(s: &AppState, t: &GitTheme, paths: &[String], discard_all: bo
 }
 
 fn confirm_remove_repo(t: &GitTheme, repo_id: &RepoId, name: &str) -> El {
-    let subtitle = format!("Remove the repository {name} from Graft?");
+    let subtitle = format!("Remove the repository {name} from Flessan Desktop?");
     let body = dialog_body()
         .child(
             row()
@@ -3561,7 +3561,7 @@ fn preferences(s: &AppState, t: &GitTheme, tab: SettingsTab) -> El {
             )),
     };
 
-    let about = text("About Graft")
+    let about = text("About Flessan Desktop")
         .font(FONT_UI_MEDIUM)
         .color(t.link)
         .cursor(Cursor::Pointer)
@@ -4192,7 +4192,7 @@ fn keyboard_shortcuts(t: &GitTheme) -> El {
 }
 
 fn about(t: &GitTheme) -> El {
-    dialog_card(t, "dialog-about", "About Graft", 480.0)
+    dialog_card(t, "dialog-about", "About Flessan Desktop", 480.0)
         .child(
             col()
                 .w_full()
@@ -4212,7 +4212,7 @@ fn about(t: &GitTheme) -> El {
                                 .color(rune_theme_opencode::brand(t.dark)),
                         ),
                 )
-                .child(text("Graft").font(FONT_LG).color(t.text))
+                .child(text("Flessan Desktop").font(FONT_LG).color(t.text))
                 .child(
                     text(format!("Version {}", env!("CARGO_PKG_VERSION")))
                         .font(FONT_SM_NUM)

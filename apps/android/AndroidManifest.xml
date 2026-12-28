@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="ly.anoma.graft"
+    package="io.github.flessan.desktop"
     android:versionCode="1"
     android:versionName="0.1.0">
 
@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
-        android:label="Graft"
+        android:label="Flessan Desktop"
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:hasCode="true">
         <activity
@@ -30,7 +30,7 @@
         </activity>
         <provider
             android:name="dev.rune.RuneClipboardProvider"
-            android:authorities="ly.anoma.graft.rune.clipboard"
+            android:authorities="io.github.flessan.desktop.rune.clipboard"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>

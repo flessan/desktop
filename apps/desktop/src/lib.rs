@@ -1,4 +1,4 @@
-//! Graft — A blazing-fast native Rune recreation of GitHub Desktop 3.6.3.
+//! Flessan Desktop — A blazing-fast native Rune recreation of GitHub Desktop 3.6.3.
 
 mod changes;
 mod dialogs;
@@ -356,7 +356,7 @@ fn command_item(
 /// same commands stay reachable through `on_key`; headless runs can still fire them by id.
 fn with_menus(app: App<AppState>) -> App<AppState> {
     let items = [
-        MenuItem::about("About Graft", |s, _| {
+        MenuItem::about("About Flessan Desktop", |s, _| {
             run_command(s, AppCommand::About);
         }),
         command_item(
@@ -781,8 +781,8 @@ fn titlebar_strip(s: &AppState, t: &theme::GitTheme, cx: &Cx<AppState>) -> Optio
     let insets = cx.chrome_insets();
     let clear = insets.leading.max(insets.trailing);
     let title = match s.selected_repo() {
-        Some(repo) => format!("{} — Graft", repo.display_name()),
-        None => "Graft".to_string(),
+        Some(repo) => format!("{} — Flessan Desktop", repo.display_name()),
+        None => "Flessan Desktop".to_string(),
     };
     Some(
         row()
@@ -930,7 +930,7 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
 /// `graft-android` cdylib: Rune's window abstraction adapts to the platform, so
 /// the same spec works on every target.
 pub fn run() {
-    rune::set_app_id("ly.anoma.graft");
+    rune::set_app_id("io.github.flessan.desktop");
     let spec = AppSpec::<AppState> {
         min_size: Some((900.0, 580.0)),
         scenes: SCENES,
@@ -939,7 +939,7 @@ pub fn run() {
         setup: Some(setup),
         poll: Some(poll),
         on_key: Some(on_key),
-        ..AppSpec::new("Graft", (1280.0, 820.0), init, view)
+        ..AppSpec::new("Flessan Desktop", (1280.0, 820.0), init, view)
     };
     let app = App::new(spec);
     // macOS: full-size content with drag regions and the traffic lights centred in the 28px

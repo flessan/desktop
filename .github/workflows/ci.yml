@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   fmt:
     runs-on: ubuntu-latest
@@ -13,19 +20,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt
-      - name: rustfmt
+      - name: Check formatting
         run: cargo fmt --all --check
-      - name: Record rustfmt diff
-        if: failure()
-        run: |
-          cargo fmt --all
-          git diff > rustfmt.patch
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: rustfmt-diff
-          path: rustfmt.patch
-          retention-days: 7
 
   test:
     runs-on: ubuntu-latest
@@ -35,52 +31,39 @@ jobs:
       - name: Install Linux system libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libdbus-1-dev libfontconfig1-dev libgtk-3-dev libudev-dev libxkbcommon-dev pkg-config
+          sudo apt-get install -y libasound2-dev libdbus-1-dev libfontconfig1-dev libgtk-3-dev libudev-dev libxkbcommon-dev libxkbcommon-x11-0 pkg-config
       - name: Unit and integration tests
+        shell: bash
         run: |
-          set -o pipefail
-          cargo test --workspace --all-targets 2>&1 | tee test-output.txt
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: test-output
-          path: test-output.txt
-          retention-days: 7
+          set -euo pipefail
+          cargo test --workspace --all-targets --locked
 
-  check:
+  clippy:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+        os: [ubuntu-latest, macos-15, windows-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy, rustfmt
+          components: clippy
       - name: Install Linux system libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libasound2-dev libdbus-1-dev libfontconfig1-dev libgtk-3-dev libudev-dev libxkbcommon-dev pkg-config
-      - name: Clippy
-        shell: bash
-        run: |
-          set -o pipefail
-          cargo clippy --workspace --all-targets -- -D warnings 2>&1 | tee clippy-output.txt
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: clippy-output-${{ matrix.os }}
-          path: clippy-output.txt
-          retention-days: 7
+          sudo apt-get install -y libasound2-dev libdbus-1-dev libfontconfig1-dev libgtk-3-dev libudev-dev libxkbcommon-dev libxkbcommon-x11-0 pkg-config
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Rust toolchain
+      - name: Install Rust and Android target
         run: |
           rustup toolchain install stable
           rustup target add x86_64-linux-android
@@ -97,7 +80,7 @@ jobs:
           export CC_x86_64_linux_android="$cc_path"
           export AR_x86_64_linux_android="${ndk_bin}/llvm-ar"
           export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$cc_path"
-          cargo check --target x86_64-linux-android -p graft-android
+          cargo check --locked --target x86_64-linux-android -p graft-android
       - name: Build debug APK
         shell: bash
         run: bash scripts/android-run.sh --build-only --abi x86_64

@@ -109,7 +109,7 @@ if [ ! -d "$KOTLIN_HOST" ]; then
 fi
 
 echo "Building $PKG ($TARGET, $PROFILE)..."
-cargo build --manifest-path "$ROOT/Cargo.toml" --target "$TARGET" -p "$PKG" "${CARGO_PROFILE_ARGS[@]}"
+cargo build --locked --manifest-path "$ROOT/Cargo.toml" --target "$TARGET" -p "$PKG" "${CARGO_PROFILE_ARGS[@]}"
 
 SO_PATH="$ROOT/target/$TARGET/$PROFILE/lib${LIB_STEM}.so"
 if [ ! -f "$SO_PATH" ]; then
@@ -178,7 +178,7 @@ if [ "$BUILD_ONLY" -eq 1 ]; then
   exit 0
 fi
 
-APP_ID="ly.anoma.graft"
+APP_ID="io.github.flessan.desktop"
 echo "Installing and launching $APP_ID..."
 adb install -r "$APK"
 adb shell am start -n "$APP_ID/dev.rune.RuneActivity"

@@ -1,4 +1,4 @@
-# flessan/desktop
+<img width="1776" height="592" alt="banner" src="https://github.com/user-attachments/assets/497a5960-fd45-4091-ad96-dffc93e76e56" />
 
 [![CI](https://github.com/flessan/desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/flessan/desktop/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/flessan/desktop?display_name=tag)](https://github.com/flessan/desktop/releases/latest)

@@ -389,7 +389,25 @@ pub fn discard_selected_lines(
 
 /// Discard ALL uncommitted changes (tracked + untracked) in the working tree.
 pub fn discard_all_changes(repo_path: &Path) -> Result<()> {
-    let status = crate::status::read_status(repo_path)?;
+    let mut status = crate::status::read_status(repo_path)?;
+    if status.is_unborn {
+        // There is no HEAD to reset to yet: empty the index instead, which
+        // turns every staged file into an untracked one. `read-tree --empty`
+        // has existed since early git; if it fails, delete the index file
+        // directly (a missing index is already the desired state).
+        if git_exec::run_git(repo_path, &["read-tree", "--empty"], git_exec::DEFAULT_TIMEOUT)
+            .is_err()
+        {
+            match std::fs::remove_file(repo_path.join(".git/index")) {
+                Ok(()) => {}
+                Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+                Err(err) => return Err(err.into()),
+            }
+        }
+        // Re-read so previously staged files show up as untracked and are
+        // discarded below like any other untracked file.
+        status = crate::status::read_status(repo_path)?;
+    }
     let untracked: Vec<FileChange> = status
         .files
         .into_iter()
@@ -397,13 +415,6 @@ pub fn discard_all_changes(repo_path: &Path) -> Result<()> {
         .collect();
     discard_files(repo_path, &untracked, false)?;
     if status.is_unborn {
-        // There is no HEAD to reset to yet: drop the staged index instead.
-        // `read -m --empty` exists in git ≥ 2.42; older gits fall back to
-        // deleting the index file, which is the same reset.
-        let args = ["read-tree", "-m", "--empty"];
-        if git_exec::run_git(repo_path, &args, git_exec::DEFAULT_TIMEOUT).is_err() {
-            std::fs::remove_file(repo_path.join(".git/index"))?;
-        }
         return Ok(());
     }
     git_exec::run_git(

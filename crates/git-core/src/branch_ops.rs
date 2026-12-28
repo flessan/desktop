@@ -672,14 +672,20 @@ mod tests {
 
     #[test]
     fn sanitize_replaces_spaces_and_strips_forbidden_chars() {
-        assert_eq!(sanitize_branch_name("my feature branch"), "my-feature-branch");
+        assert_eq!(
+            sanitize_branch_name("my feature branch"),
+            "my-feature-branch"
+        );
         assert_eq!(sanitize_branch_name("fix: crash?"), "fix-crash");
         assert_eq!(sanitize_branch_name("a~1^2*[\\"), "a12");
     }
 
     #[test]
     fn sanitize_collapses_dots_and_trims_edges() {
-        assert_eq!(sanitize_branch_name("release..candidate"), "release.candidate");
+        assert_eq!(
+            sanitize_branch_name("release..candidate"),
+            "release.candidate"
+        );
         assert_eq!(sanitize_branch_name("/leading/"), "leading");
         assert_eq!(sanitize_branch_name("--dashed--"), "dashed");
         assert_eq!(sanitize_branch_name(".hidden."), "hidden");
@@ -694,7 +700,10 @@ mod tests {
 
     #[test]
     fn sanitize_preserves_slashes_inside() {
-        assert_eq!(sanitize_branch_name("feat/nested/topic"), "feat/nested/topic");
+        assert_eq!(
+            sanitize_branch_name("feat/nested/topic"),
+            "feat/nested/topic"
+        );
     }
 
     #[test]

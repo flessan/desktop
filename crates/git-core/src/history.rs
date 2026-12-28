@@ -505,7 +505,10 @@ mod tests {
     fn absolute_timestamp_is_stable() {
         let formatted = format_timestamp(1_790_000_000, true);
         assert!(!formatted.is_empty());
-        assert!(formatted.contains("2026"), "expected the year, got {formatted}");
+        assert!(
+            formatted.contains("2026"),
+            "expected the year, got {formatted}"
+        );
     }
 
     #[test]

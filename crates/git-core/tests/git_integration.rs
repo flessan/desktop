@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use git_core::{commit_ops, status, FileStatusKind, LineSelection};
+use git_core::{FileStatusKind, LineSelection, commit_ops, status};
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
@@ -19,8 +19,7 @@ impl TestRepo {
     /// `git init` a fresh repo with a deterministic identity.
     fn new() -> Self {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        let path =
-            std::env::temp_dir().join(format!("git-core-test-{}-{id}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("git-core-test-{}-{id}", std::process::id()));
         let _ = std::fs::remove_dir_all(&path);
         std::fs::create_dir_all(&path).expect("create temp dir");
         let repo = Self { path };
@@ -193,8 +192,7 @@ fn create_and_delete_tag_local_only() {
 fn branch_lifecycle_and_switch() {
     let repo = TestRepo::with_commit();
     git_core::branch_ops::create_branch(&repo.path, "feature/test", None).expect("create");
-    git_core::branch_ops::switch_branch(&repo.path, "feature/test", false, false)
-        .expect("switch");
+    git_core::branch_ops::switch_branch(&repo.path, "feature/test", false, false).expect("switch");
     let status = status::read_status(&repo.path).expect("status");
     assert_eq!(status.current_branch.as_deref(), Some("feature/test"));
 
@@ -205,8 +203,7 @@ fn branch_lifecycle_and_switch() {
     assert_eq!(status.current_branch.as_deref(), Some("feature/renamed"));
 
     // Delete the non-current branch.
-    git_core::branch_ops::switch_branch(&repo.path, "main", false, false)
-        .expect("switch back");
+    git_core::branch_ops::switch_branch(&repo.path, "main", false, false).expect("switch back");
     git_core::branch_ops::delete_branch(&repo.path, "feature/renamed", false, false)
         .expect("delete");
     let branches = repo.git(&["branch", "--format=%(refname:short)"]);
@@ -238,8 +235,7 @@ fn history_lists_commits_newest_first() {
     repo.git(&["add", "file.txt"]);
     repo.git(&["commit", "-m", "second"]);
 
-    let commits =
-        git_core::history::read_commits(&repo.path, None, 0, 10, None).expect("commits");
+    let commits = git_core::history::read_commits(&repo.path, None, 0, 10, None).expect("commits");
     assert_eq!(commits.len(), 2);
     assert_eq!(commits[0].summary, "second");
     assert_eq!(commits[1].summary, "initial commit");
@@ -255,14 +251,8 @@ fn worktree_create_and_remove() {
     ));
     let _ = std::fs::remove_dir_all(&worktree_path);
 
-    git_core::branch_ops::create_worktree(
-        &repo.path,
-        &worktree_path,
-        "linked-branch",
-        true,
-        None,
-    )
-    .expect("create worktree");
+    git_core::branch_ops::create_worktree(&repo.path, &worktree_path, "linked-branch", true, None)
+        .expect("create worktree");
     assert!(worktree_path.join(".git").exists());
 
     let worktrees = git_core::branch_ops::list_worktrees(&repo.path).expect("list");
@@ -322,5 +312,3 @@ fn partial_patch_applies_cleanly_with_git_apply_check() {
         String::from_utf8_lossy(&check.stderr)
     );
 }
-
-

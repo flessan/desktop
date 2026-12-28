@@ -51,7 +51,11 @@ pub struct RepoId(pub String);
 /// Where a repository is hosted, used for grouping in the Repository List foldout.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RepoHost {
-    GitHub { owner: String, name: String, enterprise_host: Option<String> },
+    GitHub {
+        owner: String,
+        name: String,
+        enterprise_host: Option<String>,
+    },
     Other,
 }
 
@@ -98,8 +102,14 @@ impl Repository {
 
     pub fn group_name(&self) -> String {
         match &self.host {
-            RepoHost::GitHub { enterprise_host: Some(h), .. } => h.clone(),
-            RepoHost::GitHub { enterprise_host: None, .. } => "GitHub.com".to_string(),
+            RepoHost::GitHub {
+                enterprise_host: Some(h),
+                ..
+            } => h.clone(),
+            RepoHost::GitHub {
+                enterprise_host: None,
+                ..
+            } => "GitHub.com".to_string(),
             RepoHost::Other => "Other".to_string(),
         }
     }

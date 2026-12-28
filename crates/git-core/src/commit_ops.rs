@@ -902,7 +902,10 @@ fn linux_trash_dir() -> Option<PathBuf> {
     trash_dir.is_dir().then_some(trash_dir)
 }
 
-#[cfg(any(target_os = "macos", all(target_os = "linux", not(target_os = "android"))))]
+#[cfg(any(
+    target_os = "macos",
+    all(target_os = "linux", not(target_os = "android"))
+))]
 fn move_to_trash(path: &Path, trash_dir: &Path) -> Result<()> {
     std::fs::create_dir_all(trash_dir)?;
     let file_name = path

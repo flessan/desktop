@@ -1338,8 +1338,7 @@ mod tests {
                                -gone\n\
                                d\n";
         let data = parse_unified_diff(patch_two_hunks, "f", None, FileStatusKind::Modified);
-        let patch =
-            build_partial_patch(&data, &LineSelection::All, false).expect("patch");
+        let patch = build_partial_patch(&data, &LineSelection::All, false).expect("patch");
         assert!(patch.contains("@@ -1,2 +1,3 @@"));
         assert!(patch.contains("@@ -5,2 +6,2 @@"));
     }

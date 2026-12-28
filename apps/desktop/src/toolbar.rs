@@ -506,7 +506,10 @@ fn last_fetched(s: &AppState) -> Option<String> {
 /// Opens GitHub Desktop's Publish Repository dialog for the selected repository: fresh fields,
 /// the name seeded with the repository's folder name, and private by default.
 pub fn open_publish_repository(s: &mut AppState) {
-    let name = s.selected_repo().map(|r| r.name.clone()).unwrap_or_default();
+    let name = s
+        .selected_repo()
+        .map(|r| r.name.clone())
+        .unwrap_or_default();
     s.clear_modal_fields();
     s.modal_field_1.replace_text(name);
     s.foldout = Foldout::None;

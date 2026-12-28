@@ -952,7 +952,8 @@ fn desktop_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
 fn mobile_toolbar(s: &AppState, t: &theme::GitTheme) -> El {
     let repo = s.selected_repo();
     let repo_name = repo.map(|r| r.display_name()).unwrap_or_else(|| "Choose repository".into());
-    let branch = repo.map(|_| s.current_branch_name().to_string()).unwrap_or_else(|| "Shared storage · /storage/emulated/0".into());
+    let branch_name = repo.map(|_| s.current_branch_name().to_string())
+        .unwrap_or_else(|| "Open a Git repository".into());
     let repo_glyph = if repo.is_some_and(|r| r.is_private) {
         &icons::LOCK
     } else if repo.is_some_and(|r| r.is_fork) {
@@ -961,8 +962,8 @@ fn mobile_toolbar(s: &AppState, t: &theme::GitTheme) -> El {
         &icons::REPO
     };
 
-    row()
-        .key("mobile-toolbar")
+    let top_row = row()
+        .key("mobile-toolbar-top")
         .w_full()
         .h(50.0)
         .gap(8.0)
@@ -988,26 +989,22 @@ fn mobile_toolbar(s: &AppState, t: &theme::GitTheme) -> El {
                         .min_w(0.0)
                         .gap(1.0)
                         .child(text(repo_name).font(FONT_UI_SEMIBOLD).color(t.toolbar_text).truncate())
-                        .child(text(branch).font(theme::FONT_XS).color(t.toolbar_secondary).truncate()),
+                        .child(text("flessan/desktop").font(theme::FONT_XS).color(t.toolbar_secondary)),
                 )
                 .child(rune::icon(&icons::CHEVRON_DOWN, 13.0).color(t.toolbar_secondary)),
         )
         .child(
             row()
-                .key("mobile-push")
+                .key("mobile-sync")
                 .size(46.0, 50.0)
                 .center()
                 .radius(13.0)
                 .fill(t.toolbar_bg)
                 .border(1.0, t.border)
                 .hover_fill(t.toolbar_hover_bg)
-                .cursor(Cursor::Pointer)
-                .on_press(|s: &mut AppState| {
-                    if s.selected_repo().is_some() && s.progress.is_none() {
-                        toolbar::push_or_publish(s);
-                    }
-                })
-                .child(rune::icon(&icons::CLOUD_UPLOAD, 19.0).color(t.toolbar_text)),
+                .cursor(if s.progress.is_some() { Cursor::Default } else { Cursor::Pointer })
+                .on_press(|s: &mut AppState| toolbar::sync_now(s))
+                .child(rune::icon(&icons::SYNC, 19.0).color(t.toolbar_text)),
         )
         .child(
             row()
@@ -1024,7 +1021,65 @@ fn mobile_toolbar(s: &AppState, t: &theme::GitTheme) -> El {
                     s.dialog = Dialog::Preferences { tab: SettingsTab::Accounts };
                 })
                 .child(rune::icon(&icons::GEAR, 19.0).color(t.toolbar_text)),
+        );
+
+    let branch_button = row()
+        .key("mobile-branch-picker")
+        .w_full()
+        .h(42.0)
+        .px(12.0)
+        .gap(10.0)
+        .center_y()
+        .radius(12.0)
+        .fill(t.toolbar_bg)
+        .border(1.0, t.border)
+        .hover_fill(t.toolbar_hover_bg)
+        .cursor(if repo.is_some() { Cursor::Pointer } else { Cursor::Default })
+        .on_press(|s: &mut AppState| {
+            if s.selected_repo().is_some() {
+                s.toggle_foldout(Foldout::Branches);
+            }
+        })
+        .child(rune::icon(&icons::GIT_BRANCH, 17.0).color(t.toolbar_secondary))
+        .child(
+            text(branch_name)
+                .font(FONT_UI_MEDIUM)
+                .color(t.toolbar_text)
+                .truncate()
+                .grow(1.0)
+                .min_w(0.0),
         )
+        .child(rune::icon(&icons::CHEVRON_DOWN, 13.0).color(t.toolbar_secondary));
+
+    let mut bottom_row = row().key("mobile-toolbar-bottom").w_full().h(42.0).gap(8.0);
+    if toolbar::shows_worktrees(s) {
+        bottom_row = bottom_row.child(
+            row()
+                .key("mobile-worktree-picker")
+                .h(42.0)
+                .px(10.0)
+                .gap(7.0)
+                .center_y()
+                .radius(12.0)
+                .fill(t.toolbar_bg)
+                .border(1.0, t.border)
+                .hover_fill(t.toolbar_hover_bg)
+                .cursor(Cursor::Pointer)
+                .on_press(|s: &mut AppState| s.toggle_foldout(Foldout::Worktrees))
+                .child(rune::icon(&icons::WORKTREE, 16.0).color(t.toolbar_secondary))
+                .child(text(toolbar::active_worktree_name(s)).font(FONT_SM_MEDIUM).color(t.toolbar_text).truncate())
+        );
+        bottom_row = bottom_row.child(branch_button.grow(1.0).min_w(0.0));
+    } else {
+        bottom_row = bottom_row.child(branch_button);
+    }
+
+    col()
+        .key("mobile-toolbar")
+        .w_full()
+        .gap(8.0)
+        .child(top_row)
+        .child(bottom_row)
 }
 
 #[cfg(target_os = "android")]
@@ -1230,7 +1285,7 @@ fn mobile_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .fill(t.bg)
         .child(content);
 
-    if let Some(foldout) = foldouts::view(s, &t, safe_top + 8.0) {
+    if let Some(foldout) = foldouts::view(s, &t, safe_top + 58.0) {
         root = root.child(foldout);
     }
     if let Some(dialog) = dialogs::dialog_overlay(s, &t) {

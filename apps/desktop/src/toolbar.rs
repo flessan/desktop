@@ -488,7 +488,7 @@ fn ahead_behind_badge(t: &GitTheme, ahead: u32, behind: u32) -> El {
     badge
 }
 
-fn active_worktree_name(s: &AppState) -> &str {
+pub fn active_worktree_name(s: &AppState) -> &str {
     s.active_worktree_path
         .as_ref()
         .and_then(|path| s.worktrees.iter().find(|w| w.path == *path))
@@ -535,6 +535,16 @@ pub fn push_or_publish(s: &mut AppState) {
         });
     }
 }
+
+/// Perform the toolbar's current network action (publish, pull, push, or fetch).
+pub fn sync_now(s: &mut AppState) {
+    if s.progress.is_some() {
+        return;
+    }
+    let action = SyncAction::current(s);
+    perform(s, action);
+}
+
 
 fn perform(s: &mut AppState, action: SyncAction) {
     match action {

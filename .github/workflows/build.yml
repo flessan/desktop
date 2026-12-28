@@ -192,29 +192,89 @@ jobs:
             desktop-cargo-windows-x64-
       - name: Build
         run: cargo build --release --locked -p graft
-      - name: Package and smoke test
+      - name: Set up .NET SDK for WiX
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Install pinned WiX Toolset
+        shell: pwsh
+        run: |
+          dotnet tool install --global wix --version 5.0.2
+          Join-Path $env:USERPROFILE ".dotnet/tools" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          wix --version
+      - name: Package ZIP and MSI, then smoke test both
         shell: pwsh
         run: |
           $version = "${{ needs.resolve.outputs.version }}"
-          $asset = "flessan-desktop-$version-windows-x64.zip"
-          & packaging/package-windows.ps1 target/release/graft.exe $version "dist/$asset"
-          $smoke = Join-Path $env:RUNNER_TEMP "desktop-smoke"
-          New-Item -ItemType Directory -Force -Path $smoke | Out-Null
-          Expand-Archive "dist/$asset" -DestinationPath $smoke
-          git init -q (Join-Path $smoke "repo")
-          $proc = Start-Process -FilePath (Join-Path $smoke "desktop.exe") -ArgumentList "`"$smoke\repo`"" -PassThru
-          Start-Sleep 8
-          if (-not $proc.HasExited) {
-            Write-Host "Windows launch smoke test passed"
-            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-          } else {
-            Write-Host "::error::desktop.exe exited during launch smoke test (exit $($proc.ExitCode))"
-            exit 1
+          $manifest = Get-Content "apps/desktop/Cargo.toml" -Raw
+          if ($manifest -notmatch '(?m)^version\s*=\s*"(\d+)\.(\d+)\.\d+"') {
+            throw "Could not read the numeric application version from apps/desktop/Cargo.toml"
           }
+          $msiMajor = $Matches[1]
+          $msiMinor = $Matches[2]
+          $runNumber = [int]$env:GITHUB_RUN_NUMBER
+          if ($runNumber -gt 65535) {
+            throw "GitHub Actions run number $runNumber exceeds the Windows Installer version limit."
+          }
+          # MSI ProductVersion accepts three numeric fields. Use the monotonically
+          # increasing Release workflow run number as the third field so every release
+          # can upgrade the previous MSI while the GitHub asset keeps its SHA version.
+          $msiVersion = "$msiMajor.$msiMinor.$runNumber"
+          $zipAsset = "flessan-desktop-$version-windows-x64.zip"
+          $msiAsset = "flessan-desktop-$version-windows-x64.msi"
+          & packaging/package-windows.ps1 target/release/graft.exe $version "dist/$zipAsset" "dist/$msiAsset" $msiVersion
+
+          $portable = Join-Path $env:RUNNER_TEMP "desktop-portable-smoke"
+          New-Item -ItemType Directory -Force -Path $portable | Out-Null
+          Expand-Archive "dist/$zipAsset" -DestinationPath $portable
+          $portableExe = Join-Path $portable "desktop.exe"
+          $portableRepo = Join-Path $portable "repo"
+          git init -q $portableRepo
+          $portableProc = Start-Process -FilePath $portableExe -ArgumentList "`"$portableRepo`"" -PassThru
+          Start-Sleep 8
+          if (-not $portableProc.HasExited) {
+            Write-Host "Windows portable ZIP launch smoke test passed"
+            Stop-Process -Id $portableProc.Id -Force -ErrorAction SilentlyContinue
+          } else {
+            throw "Portable desktop.exe exited during launch smoke test (exit $($portableProc.ExitCode))"
+          }
+
+          $msiPath = (Resolve-Path "dist/$msiAsset").Path
+          $install = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/i", "`"$msiPath`"", "/qn", "/norestart") -Wait -PassThru
+          if ($install.ExitCode -notin @(0, 3010)) {
+            throw "MSI installation failed with exit code $($install.ExitCode)"
+          }
+          $installedExe = Join-Path $env:ProgramFiles "flessan desktop\desktop.exe"
+          if (-not (Test-Path $installedExe)) {
+            throw "MSI did not install desktop.exe to Program Files."
+          }
+
+          $installedRepo = Join-Path $env:RUNNER_TEMP "desktop-msi-smoke-repo"
+          New-Item -ItemType Directory -Force -Path $installedRepo | Out-Null
+          git -C $installedRepo init -q
+          $installedProc = Start-Process -FilePath $installedExe -ArgumentList "`"$installedRepo`"" -PassThru
+          Start-Sleep 8
+          if (-not $installedProc.HasExited) {
+            Write-Host "Windows MSI installed-app launch smoke test passed"
+            Stop-Process -Id $installedProc.Id -Force -ErrorAction SilentlyContinue
+          } else {
+            throw "Installed desktop.exe exited during launch smoke test (exit $($installedProc.ExitCode))"
+          }
+
+          $uninstall = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/x", "`"$msiPath`"", "/qn", "/norestart") -Wait -PassThru
+          if ($uninstall.ExitCode -notin @(0, 3010)) {
+            throw "MSI uninstall failed with exit code $($uninstall.ExitCode)"
+          }
+          if (Test-Path $installedExe) {
+            throw "MSI uninstall left desktop.exe behind."
+          }
+          Write-Host "Windows MSI install, launch, and uninstall checks passed"
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-windows-x64
-          path: dist/flessan-desktop-${{ needs.resolve.outputs.version }}-windows-x64.zip
+          path: |
+            dist/flessan-desktop-${{ needs.resolve.outputs.version }}-windows-x64.zip
+            dist/flessan-desktop-${{ needs.resolve.outputs.version }}-windows-x64.msi
           if-no-files-found: error
           retention-days: 3
 
@@ -331,16 +391,17 @@ jobs:
             "dist/flessan-desktop-$version-linux-arm64.tar.gz"
             "dist/flessan-desktop-$version-linux-x86_64.tar.gz"
             "dist/flessan-desktop-$version-windows-x64.zip"
+            "dist/flessan-desktop-$version-windows-x64.msi"
             "dist/flessan-desktop-$version-android-arm64-v8a.apk"
             "dist/flessan-desktop-$version-android-x86_64.apk"
           )
           if [[ -s "dist/flessan-desktop-$version-macos-arm64.zip" ]]; then
             macos_release_note="- macOS Apple silicon: flessan-desktop-$version-macos-arm64.zip"
             release_assets=("dist/flessan-desktop-$version-macos-arm64.zip" "${release_assets[@]}")
-            platform_signing_note="macOS builds are ad-hoc signed and not notarized. Windows builds are unsigned."
+            platform_signing_note="macOS builds are ad-hoc signed and not notarized. Windows EXE and MSI packages are unsigned."
           else
             macos_release_note="- macOS: skipped for this release."
-            platform_signing_note="The macOS asset is intentionally omitted from this release. Windows builds are unsigned."
+            platform_signing_note="The macOS asset is intentionally omitted from this release. Windows EXE and MSI packages are unsigned."
           fi
 
           cat > release-notes.md <<EOF
@@ -351,7 +412,8 @@ jobs:
           $macos_release_note
           - Linux ARM64: flessan-desktop-$version-linux-arm64.tar.gz
           - Linux x86_64: flessan-desktop-$version-linux-x86_64.tar.gz
-          - Windows x64: flessan-desktop-$version-windows-x64.zip
+          - Windows x64 installer: flessan-desktop-$version-windows-x64.msi
+          - Windows x64 portable: flessan-desktop-$version-windows-x64.zip
           - Android ARM64 preview: flessan-desktop-$version-android-arm64-v8a.apk
           - Android x86_64 preview: flessan-desktop-$version-android-x86_64.apk
 

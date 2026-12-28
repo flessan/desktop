@@ -4,7 +4,8 @@ if(button&&nav){button.addEventListener("click",()=>{const open=button.getAttrib
 const api="https://api.github.com/repos/flessan/desktop/releases/latest",page="https://github.com/flessan/desktop/releases/latest",grid=document.querySelector("#download-grid");
 const version=document.querySelector("#hero-version"),tag=document.querySelector("#release-tag"),date=document.querySelector("#release-date"),note=document.querySelector("#download-note");
 const platforms=[
-{name:"Windows x64",detail:"ZIP package",label:"Windows",pattern:/windows-x64\.zip$/i},
+{name:"Windows x64 · Installer",detail:"MSI · Program Files and Start Menu shortcut",label:"Windows · Installer",pattern:/windows-x64\.msi$/i},
+{name:"Windows x64 · Portable",detail:"ZIP · Extract and run, no installation",label:"Windows · Portable",pattern:/windows-x64\.zip$/i},
 {name:"Linux x86_64",detail:"TAR.GZ package",label:"Linux",pattern:/linux-x86_64\.tar\.gz$/i},
 {name:"Linux ARM64",detail:"TAR.GZ package",label:"Linux ARM",pattern:/linux-arm64\.tar\.gz$/i},
 {name:"Android ARM64",detail:"APK · Most Android phones",label:"Android · Preview",pattern:/android-arm64-v8a\.apk$/i,android:true},

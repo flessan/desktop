@@ -26,7 +26,8 @@ Download the latest successful build from **[GitHub Releases](https://github.com
 | macOS Apple silicon | `flessan-desktop-<version>-macos-arm64.zip` |
 | Linux ARM64 | `flessan-desktop-<version>-linux-arm64.tar.gz` |
 | Linux x86_64 | `flessan-desktop-<version>-linux-x86_64.tar.gz` |
-| Windows x64 | `flessan-desktop-<version>-windows-x64.zip` |
+| Windows x64 installer | `flessan-desktop-<version>-windows-x64.msi` |
+| Windows x64 portable | `flessan-desktop-<version>-windows-x64.zip` |
 | Android ARM64 | `flessan-desktop-<version>-android-arm64-v8a.apk` |
 | Android x86_64 | `flessan-desktop-<version>-android-x86_64.apk` |
 
@@ -34,9 +35,11 @@ Download the latest successful build from **[GitHub Releases](https://github.com
 
 - **macOS:** the app is ad-hoc signed and is not notarized. After moving `Desktop.app` to Applications, Gatekeeper may require `xattr -dr com.apple.quarantine /Applications/Desktop.app` or a first-launch approval through Finder.
 - **Linux:** requires a graphical X11 or Wayland session and runtime libraries for GTK 3, D-Bus, fontconfig, ALSA, udev, xkbcommon, and xkbcommon-x11. The tarball contains a per-user install guide.
-- **Windows:** the executable is unsigned, so SmartScreen may display a warning. Extract the ZIP and run `desktop.exe`.
+- **Windows installer (MSI):** installs the app under Program Files and creates a Start Menu shortcut. It supports Windows Installer major upgrades and normal uninstall.
+- **Windows portable (ZIP):** extract the archive anywhere and run `desktop.exe`; it does not install shortcuts or register an uninstaller.
+- **Windows:** the executable and MSI are currently unsigned, so Windows may display an unknown-publisher or SmartScreen warning.
 
-The build workflow publishes a versioned release only after all desktop platform builds and launch smoke tests pass. Each release tag includes the short commit SHA, so builds are traceable to the exact source revision.
+The build workflow publishes a versioned release only after all desktop platform builds and launch smoke tests pass. Each release tag includes the short commit SHA, so builds are traceable to the exact source revision. The Windows job builds and smoke-tests both the portable ZIP and MSI installer using a pinned WiX Toolset version. The MSI version uses the Release workflow run number as its third numeric field so each new run can upgrade an earlier installation.
 
 ## Build from source
 
@@ -104,6 +107,7 @@ device.
 - `packaging/` — platform packaging scripts used by release CI.
 - `.github/workflows/ci.yml` — formatting, tests, Clippy, and Android checks.
 - `.github/workflows/build.yml` — cross-platform release builds and GitHub Release publishing.
+- `packaging/windows/desktop.wxs` — WiX source for the Windows x64 MSI installer.
 
 ## License
 

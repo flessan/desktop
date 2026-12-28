@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="flessan desktop"
+    Manufacturer="flessan"
+    Version="$(var.ProductVersion)"
+    UpgradeCode="{F7A03FC4-6BC8-4E2C-B4E1-A5A0CC36A17B}"
+    Language="1033"
+    InstallerVersion="500"
+    Scope="perMachine"
+    Compressed="yes">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of flessan/desktop is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="DesktopIcon" SourceFile="$(var.PayloadDir)\desktop.ico" />
+    <Property Id="ARPPRODUCTICON" Value="DesktopIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/flessan/desktop" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="flessan desktop" />
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="flessan desktop" />
+    </StandardDirectory>
+
+    <Feature Id="MainApplication" Title="flessan/desktop" Level="1">
+      <ComponentGroupRef Id="ApplicationFiles" />
+      <ComponentGroupRef Id="StartMenuShortcuts" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="ApplicationFiles" Directory="INSTALLFOLDER">
+      <Component Id="DesktopExecutableComponent" Guid="*">
+        <File Id="DesktopExecutable" Source="$(var.PayloadDir)\desktop.exe" KeyPath="yes" Checksum="yes" />
+      </Component>
+      <Component Id="DesktopIconFileComponent" Guid="*">
+        <File Id="DesktopIconFile" Source="$(var.PayloadDir)\desktop.ico" KeyPath="yes" />
+      </Component>
+      <Component Id="WindowsReadmeComponent" Guid="*">
+        <File Id="WindowsReadme" Source="$(var.PayloadDir)\README.windows.txt" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <ComponentGroup Id="StartMenuShortcuts" Directory="ApplicationProgramsFolder">
+      <Component Id="DesktopStartMenuShortcutComponent" Guid="*">
+        <Shortcut
+          Id="DesktopStartMenuShortcut"
+          Name="flessan desktop"
+          Target="[#DesktopExecutable]"
+          WorkingDirectory="INSTALLFOLDER"
+          Icon="DesktopIcon" />
+        <RemoveFolder Id="RemoveApplicationProgramsFolder" On="uninstall" />
+        <RegistryValue
+          Root="HKLM"
+          Key="Software\flessan\desktop"
+          Name="Installed"
+          Type="integer"
+          Value="1"
+          KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+  </Fragment>
+</Wix>

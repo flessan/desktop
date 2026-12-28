@@ -308,19 +308,33 @@ fn status_badge(t: &GitTheme, status: FileStatusKind) -> El {
 }
 
 fn mode_toggle(t: &GitTheme, key: &str, current: DiffLayoutMode) -> El {
-    let segment = |suffix: &str, label: &str, target: DiffLayoutMode| {
-        theme::segment(t, format!("{key}-{suffix}"), label, current == target).on_press(
-            move |s: &mut AppState| {
-                if s.store.prefs.diff_mode != target {
-                    s.store.prefs.diff_mode = target;
-                    s.save_prefs();
-                }
-            },
-        )
-    };
-    theme::segmented_track(t, key)
-        .child(segment("unified", "Unified", DiffLayoutMode::Unified))
-        .child(segment("split", "Split", DiffLayoutMode::Split))
+    #[cfg(target_os = "android")]
+    {
+        let _ = current;
+        return theme::segmented_track(t, key)
+            .child(theme::segment(
+                t,
+                format!("{key}-unified"),
+                "Unified",
+                true,
+            ));
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let segment = |suffix: &str, label: &str, target: DiffLayoutMode| {
+            theme::segment(t, format!("{key}-{suffix}"), label, current == target).on_press(
+                move |s: &mut AppState| {
+                    if s.store.prefs.diff_mode != target {
+                        s.store.prefs.diff_mode = target;
+                        s.save_prefs();
+                    }
+                },
+            )
+        };
+        theme::segmented_track(t, key)
+            .child(segment("unified", "Unified", DiffLayoutMode::Unified))
+            .child(segment("split", "Split", DiffLayoutMode::Split))
+    }
 }
 
 /// GitHub Desktop's Diff Options popover, hung right under the gear (its right edge on the
@@ -1093,7 +1107,11 @@ fn text_diff_body(
     interactive: bool,
     source: DiffSource,
 ) -> El {
-    let mode = s.store.prefs.diff_mode;
+    let mode = if cfg!(target_os = "android") {
+        DiffLayoutMode::Unified
+    } else {
+        s.store.prefs.diff_mode
+    };
     // Hiding whitespace disables partial staging, as GitHub Desktop does.
     let selectable = interactive && !s.store.prefs.hide_whitespace_changes;
     let flat = flattened_diff(diff, s.diff_revision, mode, interactive);

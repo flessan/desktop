@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f6f8">
+<meta name="description" content="An independent cross-platform Git client for reviewing changes, managing branches, and working with GitHub.">
+<meta property="og:type" content="website"><meta property="og:title" content="flessan/desktop — Git work, in focus."><meta property="og:description" content="Changes, diffs, branches, history, and GitHub in one focused Git client."><meta property="og:image" content="https://flessan.github.io/desktop/og.svg">
+<meta name="twitter:card" content="summary_large_image">
+<title>flessan/desktop — Git work, in focus.</title><link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="header"><div class="container nav">
+<a class="brand" href="#top" aria-label="flessan desktop home"><span class="mark"><svg viewBox="0 0 32 32" fill="none"><path d="M9 6v20M9 10h13M9 22h13M22 10v4m0 4v4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="9" cy="6" r="3" fill="currentColor"/><circle cx="22" cy="16" r="3" fill="currentColor"/><circle cx="9" cy="26" r="3" fill="currentColor"/></svg></span><b>flessan<span>/</span>desktop</b></a>
+<button class="menu-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="nav-links"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+<nav id="nav-links"><a href="#features">Features</a><a href="#downloads">Downloads</a><a href="#about">About</a><a class="source-link" href="https://github.com/flessan/desktop" target="_blank" rel="noreferrer">View source <span>↗</span></a></nav>
+</div></header>
+<main id="main">
+<section class="hero" id="top"><div class="container hero-grid">
+<div class="hero-copy">
+<div class="eyebrow"><i></i> Independent Git client <span class="separator"></span><span id="hero-version">Latest release</span></div>
+<h1>Git work,<br><em>in focus.</em></h1>
+<p>A Git client for the work between writing code and shipping it. Review changes, shape commits, move between branches, and keep an eye on GitHub.</p>
+<div class="actions"><a class="button primary" id="hero-download" href="https://github.com/flessan/desktop/releases/latest">Get the latest build <span>↓</span></a><a class="button secondary" href="https://github.com/flessan/desktop" target="_blank" rel="noreferrer">Explore the source <span>↗</span></a></div>
+<div class="hero-meta"><span>✓ Open source · MIT</span><span>✓ Windows · Linux · Android preview</span></div>
+</div>
+<div class="showcase" aria-label="Application interface preview">
+<div class="stage-label stage-top"><i></i> YOUR WORKING TREE</div>
+<div class="app">
+<div class="app-bar"><div class="traffic"><i></i><i></i><i></i></div><span>flessan/desktop</span><b>main&nbsp;⌄</b></div>
+<div class="app-toolbar"><strong><i>⌘</i> flessan / desktop</strong><span>Fetch</span><b>Push ↑</b></div>
+<div class="app-body">
+<aside><div class="side-label">CHANGES <b>4</b></div><div class="file active"><i class="rust">R</i>lib.rs<strong>M</strong></div><div class="file"><i class="blue">K</i>DesktopActivity.kt<strong>M</strong></div><div class="file"><i class="green">C</i>README.md<strong>+</strong></div><div class="file"><i>Y</i>build.yml<strong>M</strong></div><hr><div class="side-label">HISTORY</div><div class="history"><i></i>Refine mobile layout</div><div class="history"><i></i>Update Android build</div></aside>
+<div class="diff"><div class="diff-title"><span>apps/desktop/src/lib.rs</span><b>+8&nbsp; −2</b></div><div class="code"><div><small>126</small><code>fn mobile_view(s: &amp;AppState) -&gt; El {</code></div><div><small>127</small><code>    let t = s.theme();</code></div><div class="removed"><small>128</small><code>    let content = old_layout(s);</code></div><div class="added"><small>128</small><code>    let content = mobile_layout(s, &amp;t);</code></div><div><small>129</small><code>    root().child(content)</code></div><div class="added"><small>130</small><code>        .safe_area(true)</code></div><div><small>131</small><code>}</code></div></div><div class="diff-foot"><span>● 4 files changed</span><span>Unified diff</span></div></div>
+</div></div>
+<div class="stage-label stage-bottom"><i></i> SMALL DETAILS. CLEARER DECISIONS.</div><div class="sticker">review<br>with intent <b>↗</b></div>
+</div>
+</div><div class="color-rail"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></section>
+<section class="intro"><div class="container"><p>Understand a change before it leaves your machine.</p><a href="#features">See what it can do <span>↘</span></a></div></section>
+<section class="section" id="features"><div class="container">
+<div class="section-head"><div><label>A CALMER GIT WORKFLOW</label><h2>Stay close to<br>the actual work.</h2></div><p>From the first changed line to the final push, the important context stays within reach.</p></div>
+<div class="features">
+<article class="feature feature-main"><div class="feature-top"><small>01</small><span class="feature-icon blue-icon">⌘</span></div><h3>Changes that make sense</h3><p>Review the working tree, stage files or individual hunks, and keep each commit focused.</p><div class="change-list"><div><i>RS</i><span>src/state.rs</span><b>+24</b></div><div><i>MD</i><span>README.md</span><b>+8</b></div><div><i>TS</i><span>app.test.ts</span><b>−3</b></div></div></article>
+<article class="feature"><div class="feature-top"><small>02</small><span class="feature-icon yellow-icon">▤</span></div><h3>Diffs with detail</h3><p>Unified or side-by-side views, syntax highlighting, whitespace controls, and expandable context.</p><div class="mini-diff"><i>−</i><span></span><b>+</b><span></span><span></span></div></article>
+<article class="feature"><div class="feature-top"><small>03</small><span class="feature-icon green-icon">⑂</span></div><h3>Branches and history</h3><p>Switch branches, compare commits, manage worktrees, and recover with revert or reset.</p><div class="branch-line"><i></i><i></i><i></i><b></b></div></article>
+<article class="feature feature-wide"><div class="feature-top"><small>04</small><span class="feature-icon purple-icon">GH</span></div><h3>GitHub, where you need it</h3><p>Connect an account, browse pull requests, inspect CI checks, and open a repository on GitHub without losing local context.</p><div class="pr-mini"><i>GH</i><span><b>Pull request #42</b><small>Improve repository navigation</small></span><em>Checks passed</em></div></article>
+</div>
+</div></section>
+<section class="workflow"><div class="container workflow-grid"><div><label>A USEFUL VIEW OF YOUR REPOSITORY</label><h2>See the change.<br>Then ship it.</h2><p>Keep your working tree, commit history, branches, and remote activity connected. The next action should be obvious without hiding the details.</p><a class="inline-link" href="https://github.com/flessan/desktop" target="_blank" rel="noreferrer">Read the project on GitHub ↗</a></div>
+<div class="commit-card"><header><b>Commit summary</b><span>● Ready to commit</span></header><div class="commit-message"><strong>Improve repository navigation</strong><small>main · working tree</small></div><div class="commit-files"><div><i>RS</i><span>apps/desktop/src/state.rs</span><b>+18 −4</b></div><div><i>RS</i><span>apps/desktop/src/lib.rs</span><b>+9 −2</b></div><div><i>MD</i><span>README.md</span><b>+6</b></div></div><footer><span>3 files · 33 additions · 6 deletions</span><b>Commit changes</b></footer></div></div></section>
+<section class="section downloads" id="downloads"><div class="container">
+<div class="section-head download-head"><div><label>GET THE APPLICATION</label><h2>Your platform.<br>Your repository.</h2></div><div class="release"><small>LATEST RELEASE</small><b id="release-tag">Checking releases…</b><span id="release-date">From GitHub Releases</span></div></div>
+<div class="download-grid" id="download-grid" aria-live="polite">
+<a class="download-card" href="https://github.com/flessan/desktop/releases/latest"><small>Windows</small><b>Windows x64</b><span>ZIP package</span><strong>View latest build ↗</strong></a>
+<a class="download-card" href="https://github.com/flessan/desktop/releases/latest"><small>Linux</small><b>Linux x86_64</b><span>TAR.GZ package</span><strong>View latest build ↗</strong></a>
+<a class="download-card" href="https://github.com/flessan/desktop/releases/latest"><small>Linux ARM</small><b>Linux ARM64</b><span>TAR.GZ package</span><strong>View latest build ↗</strong></a>
+<a class="download-card android-card" href="https://github.com/flessan/desktop/releases/latest"><small>Android · Preview</small><b>Android ARM64</b><span>APK · Most Android phones</span><strong>View latest build ↗</strong></a>
+<a class="download-card android-card" href="https://github.com/flessan/desktop/releases/latest"><small>Android · Preview</small><b>Android x86_64</b><span>APK · Emulators</span><strong>View latest build ↗</strong></a>
+<a class="download-card mac-card" href="https://github.com/flessan/desktop/releases/latest" hidden><small>macOS</small><b>Apple silicon</b><span>ZIP package</span><strong>View latest build ↗</strong></a>
+</div>
+<p class="download-note" id="download-note">Android packages are experimental preview builds, not Play Store releases. macOS appears when a release includes a build for it.</p><a class="inline-link all-releases" href="https://github.com/flessan/desktop/releases" target="_blank" rel="noreferrer">Browse all releases and assets ↗</a>
+</div></section>
+<section class="about" id="about"><div class="container about-grid"><div class="about-symbol"><svg viewBox="0 0 80 80" fill="none"><path d="M23 12v56M23 25h34M23 55h34M57 25v11m0 8v11" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><circle cx="23" cy="12" r="7" fill="currentColor"/><circle cx="57" cy="42" r="7" fill="currentColor"/><circle cx="23" cy="68" r="7" fill="currentColor"/></svg></div><div class="about-copy"><label>SMALL PROJECT. OPEN SOURCE.</label><h2>Built in the open,<br>one commit at a time.</h2><p>flessan/desktop is an independent project built with Rust and Rune. It is inspired by GitHub Desktop, but is not affiliated with, endorsed by, or sponsored by GitHub.</p><div><a class="button yellow-button" href="https://github.com/flessan/desktop" target="_blank" rel="noreferrer">Star or contribute ↗</a><span>MIT License</span></div></div><aside><b>Rust</b><small>Core application</small><b>Rune</b><small>Desktop interface</small><b>Android</b><small>Experimental preview</small></aside></div></section>
+</main>
+<footer class="footer"><div class="container footer-row"><a class="brand" href="#top"><span class="mark"><svg viewBox="0 0 32 32" fill="none"><path d="M9 6v20M9 10h13M9 22h13M22 10v4m0 4v4" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><circle cx="9" cy="6" r="3" fill="currentColor"/><circle cx="22" cy="16" r="3" fill="currentColor"/><circle cx="9" cy="26" r="3" fill="currentColor"/></svg></span><b>flessan<span>/</span>desktop</b></a><p>Made for the work behind every good commit.</p><div><a href="https://github.com/flessan/desktop" target="_blank" rel="noreferrer">GitHub</a><a href="https://github.com/flessan/desktop/blob/main/LICENSE" target="_blank" rel="noreferrer">License</a><a href="#top">Back to top ↑</a></div></div></footer>
+</body></html>

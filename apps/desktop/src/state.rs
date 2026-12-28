@@ -1031,7 +1031,9 @@ impl AppState {
 
     pub fn set_tab(&mut self, tab: SidebarTab) {
         #[cfg(target_os = "android")]
-        { self.mobile_detail_open = false; }
+        {
+            self.mobile_detail_open = false;
+        }
         if self.active_tab != tab {
             self.tab_direction = if tab == SidebarTab::History { 1 } else { -1 };
             self.active_tab = tab;

@@ -1281,17 +1281,17 @@ mod tests {
         let selection = LineSelection::Partial([2].into_iter().collect());
         let patch = build_partial_patch(&data, &selection, false).expect("a patch");
 
-        // The emitted hunk keeps the surrounding context, drops the unselected
-        // addition, and applies cleanly against the pre-image.
+        // The unselected removal stays as context (the line is not staged for
+        // deletion); the unselected addition is dropped entirely. That leaves a
+        // 3-line old side (context only) and a 4-line new side.
         assert!(patch.contains("diff --git a/file.txt b/file.txt"));
-        // Two context lines + the selected removal on the old side, two context
-        // lines + the selected addition on the new side.
-        assert!(patch.contains("@@ -1,3 +1,3 @@"));
+        assert!(patch.contains("@@ -1,3 +1,4 @@"));
         assert!(patch.contains("+new line one"));
         assert!(!patch.contains("+new line two"));
-        assert!(patch.contains("-old line"));
-        // One removal + one addition, plus the "---" and "+++" file headers.
-        assert_eq!(patch_line_count(&patch, '-'), 2);
+        assert!(!patch.contains("-old line"));
+        assert!(patch.contains(" old line"));
+        // One addition, plus the "---" and "+++" file headers.
+        assert_eq!(patch_line_count(&patch, '-'), 1);
         assert_eq!(patch_line_count(&patch, '+'), 2);
     }
 

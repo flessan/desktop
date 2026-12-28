@@ -127,3 +127,8 @@ Convert it to Base64 in PowerShell with
 `[Convert]::ToBase64String([IO.File]::ReadAllBytes("flessan-release.keystore")) | Set-Clipboard`.
 Add that value and its passwords/alias to the four Actions secrets listed above. Never commit the
 keystore or paste its private contents into source files.
+
+
+## Project website
+
+The project landing page is published at [flessan.github.io/desktop](https://flessan.github.io/desktop/) from the `website/` directory by `.github/workflows/pages.yml`. In the repository settings, open **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**. The workflow deploys the site when files in `website/` change on `main`.

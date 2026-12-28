@@ -172,7 +172,7 @@ for optional_stdlib in "$KOTLIN_HOME/lib/kotlin-stdlib-jdk7.jar" "$KOTLIN_HOME/l
     D8_INPUTS+=("$optional_stdlib")
   fi
 done
-"$BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --min-api 26 --output "$OUT/dex" "\${D8_INPUTS[@]}"
+"$BUILD_TOOLS/d8" --lib "$ANDROID_JAR" --min-api 26 --output "$OUT/dex" "${D8_INPUTS[@]}"
 if ! strings "$OUT/dex/classes.dex" | grep -Fq 'Lkotlin/jvm/internal/Intrinsics;'; then
   echo "Kotlin runtime was not included in classes.dex" >&2
   exit 1

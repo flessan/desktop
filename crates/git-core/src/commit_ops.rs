@@ -395,8 +395,12 @@ pub fn discard_all_changes(repo_path: &Path) -> Result<()> {
         // turns every staged file into an untracked one. `read-tree --empty`
         // has existed since early git; if it fails, delete the index file
         // directly (a missing index is already the desired state).
-        if git_exec::run_git(repo_path, &["read-tree", "--empty"], git_exec::DEFAULT_TIMEOUT)
-            .is_err()
+        if git_exec::run_git(
+            repo_path,
+            &["read-tree", "--empty"],
+            git_exec::DEFAULT_TIMEOUT,
+        )
+        .is_err()
         {
             match std::fs::remove_file(repo_path.join(".git/index")) {
                 Ok(()) => {}

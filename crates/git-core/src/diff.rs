@@ -1243,28 +1243,28 @@ mod tests {
     }
 
     #[test]
-    fn word_highlights_land_on_changed_lines_only() {
+    fn word_highlights_pair_removed_and_added_lines() {
         let data = text_diff();
         let FileDiffKind::Text { hunks, .. } = &data.kind else {
             unreachable!();
         };
-        for line in &hunks[0].lines {
-            match line.kind {
-                DiffLineKind::Added | DiffLineKind::Removed => {
-                    assert!(
-                        !line.word_highlights.is_empty(),
-                        "changed line should carry word highlights: {line:?}"
-                    );
-                    for range in &line.word_highlights {
-                        assert!(range.start < range.end);
-                        assert!(range.end <= line.text.len());
-                    }
-                }
-                DiffLineKind::Context | DiffLineKind::HunkHeader => {
-                    assert!(line.word_highlights.is_empty());
-                }
+        let lines = &hunks[0].lines;
+        // The removed line pairs with the first addition; both carry highlights.
+        let removed = &lines[1];
+        let first_added = &lines[2];
+        assert!(!removed.word_highlights.is_empty());
+        assert!(!first_added.word_highlights.is_empty());
+        for line in [removed, first_added] {
+            for range in &line.word_highlights {
+                assert!(range.start < range.end);
+                assert!(range.end <= line.text.len());
             }
         }
+        // The second addition has no removed counterpart, so nothing is highlighted.
+        assert!(lines[3].word_highlights.is_empty());
+        // Context lines are never highlighted.
+        assert!(lines[0].word_highlights.is_empty());
+        assert!(lines[4].word_highlights.is_empty());
     }
 
     fn patch_line_count(patch: &str, prefix: char) -> usize {
@@ -1284,7 +1284,9 @@ mod tests {
         // The emitted hunk keeps the surrounding context, drops the unselected
         // addition, and applies cleanly against the pre-image.
         assert!(patch.contains("diff --git a/file.txt b/file.txt"));
-        assert!(patch.contains("@@ -1,4 +1,4 @@"));
+        // Two context lines + the selected removal on the old side, two context
+        // lines + the selected addition on the new side.
+        assert!(patch.contains("@@ -1,3 +1,3 @@"));
         assert!(patch.contains("+new line one"));
         assert!(!patch.contains("+new line two"));
         assert!(patch.contains("-old line"));
@@ -1336,7 +1338,7 @@ mod tests {
             " a\n",
             "+added\n",
             " b\n",
-            "@@ -5,2 +5,2 @@\n",
+            "@@ -5,3 +5,2 @@\n",
             " c\n",
             "-gone\n",
             " d\n",
@@ -1344,7 +1346,9 @@ mod tests {
         let data = parse_unified_diff(patch_two_hunks, "f", None, FileStatusKind::Modified);
         let patch = build_partial_patch(&data, &LineSelection::All, false).expect("patch");
         assert!(patch.contains("@@ -1,2 +1,3 @@"));
-        assert!(patch.contains("@@ -5,2 +6,2 @@"));
+        // The first hunk adds a line, so the second hunk's post-image start moves
+        // from 5 to 6 while its old side keeps the original numbering.
+        assert!(patch.contains("@@ -5,3 +6,2 @@"));
     }
 
     #[test]

@@ -761,6 +761,8 @@ pub struct AppState {
 
     // Selection & Diff state
     pub active_tab: SidebarTab,
+    /// Android uses a single-pane navigation stack; true while a file/commit detail is open.
+    pub mobile_detail_open: bool,
     pub tab_direction: i8,
     pub selected_change_paths: BTreeSet<String>,
     pub active_change_path: Option<String>,
@@ -868,6 +870,7 @@ impl AppState {
             remote_repos: Vec::new(),
             autocomplete_items: Vec::new(),
             active_tab: SidebarTab::Changes,
+            mobile_detail_open: false,
             tab_direction: 0,
             selected_change_paths: BTreeSet::new(),
             active_change_path: None,
@@ -1025,6 +1028,8 @@ impl AppState {
     }
 
     pub fn set_tab(&mut self, tab: SidebarTab) {
+        #[cfg(target_os = "android")]
+        { self.mobile_detail_open = false; }
         if self.active_tab != tab {
             self.tab_direction = if tab == SidebarTab::History { 1 } else { -1 };
             self.active_tab = tab;
@@ -1086,6 +1091,7 @@ impl AppState {
     pub fn reset_repo_scoped_state(&mut self) {
         self.repo_generation = self.repo_generation.wrapping_add(1);
         self.foldout = Foldout::None;
+        self.mobile_detail_open = false;
         self.status = WorkingTreeStatus::default();
         self.branches.clear();
         self.worktrees.clear();

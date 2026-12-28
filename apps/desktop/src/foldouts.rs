@@ -66,7 +66,7 @@ pub fn view(s: &AppState, t: &GitTheme, _titlebar_inset: f32) -> Option<El> {
 
     Some(
         el().key("foldout-overlay")
-            .absolute(0.0, theme::top_chrome_height())
+            .absolute(0.0, theme::top_chrome_height() + if cfg!(target_os = "android") { _titlebar_inset } else { 0.0 })
             .w_full()
             .h_full()
             .fill(t.foldout_scrim)

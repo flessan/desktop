@@ -689,6 +689,8 @@ fn press_change_row(s: &mut AppState, path: String, mods: Mods) {
         s.active_change_path = Some(path);
     } else {
         s.select_change_file(path);
+        #[cfg(target_os = "android")]
+        { s.mobile_detail_open = true; }
         return;
     }
     // One file left shows its diff; several show the multi-file summary.
@@ -696,6 +698,8 @@ fn press_change_row(s: &mut AppState, path: String, mods: Mods) {
         && let Some(only) = s.selected_change_paths.first().cloned()
     {
         s.select_change_file(only);
+        #[cfg(target_os = "android")]
+        { s.mobile_detail_open = true; }
     }
 }
 

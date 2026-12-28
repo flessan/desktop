@@ -10,6 +10,10 @@
 
     <!-- Git remotes require network access. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Explicit user-granted access for Git repositories in shared external storage. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
     <application
         android:label="flessan/desktop"
@@ -18,7 +22,7 @@
         android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
         android:hasCode="true">
         <activity
-            android:name="dev.rune.RuneActivity"
+            android:name="io.github.flessan.desktop.DesktopActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustNothing"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode|keyboard|keyboardHidden|navigation|density">

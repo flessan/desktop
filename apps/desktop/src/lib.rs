@@ -110,7 +110,12 @@ fn setup(s: &mut AppState, waker: Waker) {
         let initial_path = rune::extra_args()
             .first()
             .map(std::path::PathBuf::from)
-            .or_else(|| std::env::current_dir().ok());
+            .or_else(|| {
+                #[cfg(target_os = "android")]
+                { Some(std::path::PathBuf::from("/storage/emulated/0")) }
+                #[cfg(not(target_os = "android"))]
+                { std::env::current_dir().ok() }
+            });
         s.send_bg(BgCommand::BootstrapApp { initial_path });
     }
 }
@@ -582,7 +587,23 @@ fn on_key(s: &mut AppState, key: &KeyEvent, tx: &mut Tx) -> bool {
     // ⌥ and, on macOS, ⌃ chords belong to the system (⌃⌘F is Enter Full Screen).
     let foreign = key.mods.alt || (cfg!(target_os = "macos") && key.mods.ctrl);
     match &key.key {
-        Key::Escape => s.close_overlays(),
+        Key::Escape => {
+            if s.close_overlays() {
+                true
+            } else {
+                #[cfg(target_os = "android")]
+                {
+                    if s.mobile_detail_open {
+                        s.mobile_detail_open = false;
+                        true
+                    } else {
+                        false
+                    }
+                }
+                #[cfg(not(target_os = "android"))]
+                { false }
+            }
+        },
         Key::Command('z') if !shift && !foreign => {
             // Undo the last commit, as GitHub Desktop's banner does. A focused text field has
             // already had ⌘Z for its own undo.
@@ -803,7 +824,7 @@ fn titlebar_strip(s: &AppState, t: &theme::GitTheme, cx: &Cx<AppState>) -> Optio
     )
 }
 
-fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
+fn desktop_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     // Web-style focus: every button, tab and checkbox is a Tab stop and takes focus on click.
     cx.web_focus();
     let t = s.theme();
@@ -926,20 +947,331 @@ fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     root
 }
 
+
+#[cfg(target_os = "android")]
+fn mobile_toolbar(s: &AppState, t: &theme::GitTheme) -> El {
+    let repo = s.selected_repo();
+    let repo_name = repo.map(|r| r.display_name()).unwrap_or_else(|| "Choose repository".into());
+    let branch = repo.map(|_| s.current_branch_name().to_string()).unwrap_or_else(|| "Shared storage · /storage/emulated/0".into());
+    let repo_glyph = if repo.is_some_and(|r| r.is_private) {
+        &icons::LOCK
+    } else if repo.is_some_and(|r| r.is_fork) {
+        &icons::REPO_FORKED
+    } else {
+        &icons::REPO
+    };
+
+    row()
+        .key("mobile-toolbar")
+        .w_full()
+        .h(50.0)
+        .gap(8.0)
+        .child(
+            row()
+                .key("mobile-repository-picker")
+                .h(50.0)
+                .grow(1.0)
+                .min_w(0.0)
+                .px(12.0)
+                .gap(10.0)
+                .center_y()
+                .radius(13.0)
+                .fill(t.toolbar_bg)
+                .border(1.0, t.border)
+                .hover_fill(t.toolbar_hover_bg)
+                .cursor(Cursor::Pointer)
+                .on_press(|s: &mut AppState| s.toggle_foldout(Foldout::Repositories))
+                .child(rune::icon(repo_glyph, 19.0).color(t.toolbar_text))
+                .child(
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .gap(1.0)
+                        .child(text(repo_name).font(FONT_UI_SEMIBOLD).color(t.toolbar_text).truncate())
+                        .child(text(branch).font(theme::FONT_XS).color(t.toolbar_secondary).truncate()),
+                )
+                .child(rune::icon(&icons::CHEVRON_DOWN, 13.0).color(t.toolbar_secondary)),
+        )
+        .child(
+            row()
+                .key("mobile-push")
+                .size(46.0, 50.0)
+                .center()
+                .radius(13.0)
+                .fill(t.toolbar_bg)
+                .border(1.0, t.border)
+                .hover_fill(t.toolbar_hover_bg)
+                .cursor(Cursor::Pointer)
+                .on_press(|s: &mut AppState| toolbar::push_or_publish(s))
+                .child(rune::icon(&icons::CLOUD_UPLOAD, 19.0).color(t.toolbar_text)),
+        )
+        .child(
+            row()
+                .key("mobile-settings")
+                .size(46.0, 50.0)
+                .center()
+                .radius(13.0)
+                .fill(t.toolbar_bg)
+                .border(1.0, t.border)
+                .hover_fill(t.toolbar_hover_bg)
+                .cursor(Cursor::Pointer)
+                .on_press(|s: &mut AppState| {
+                    s.foldout = Foldout::None;
+                    s.dialog = Dialog::Preferences { tab: SettingsTab::Accounts };
+                })
+                .child(rune::icon(&icons::GEAR, 19.0).color(t.toolbar_text)),
+        )
+}
+
+#[cfg(target_os = "android")]
+fn mobile_tab_button(
+    t: &theme::GitTheme,
+    key: &str,
+    label: &str,
+    glyph: &'static rune::Icon,
+    active: bool,
+    on_press: impl Fn(&mut AppState) + 'static,
+) -> El {
+    col()
+        .key(key)
+        .h(48.0)
+        .grow(1.0)
+        .min_w(0.0)
+        .center()
+        .gap(2.0)
+        .radius(11.0)
+        .fill(if active { t.box_selected_bg } else { rune::Color::TRANSPARENT })
+        .hover_fill(t.box_hover_bg)
+        .cursor(Cursor::Pointer)
+        .on_press(on_press)
+        .child(rune::icon(glyph, 18.0).color(if active { t.accent } else { t.text_secondary }))
+        .child(
+            text(label)
+                .font(if active { FONT_SM_SEMIBOLD } else { FONT_SM_MEDIUM })
+                .color(if active { t.text } else { t.text_secondary }),
+        )
+}
+
+#[cfg(target_os = "android")]
+fn mobile_bottom_navigation(s: &AppState, t: &theme::GitTheme) -> El {
+    row()
+        .key("mobile-bottom-navigation")
+        .w_full()
+        .h(56.0)
+        .padding(4.0)
+        .gap(4.0)
+        .radius(16.0)
+        .fill(t.box_bg)
+        .border(1.0, t.border)
+        .child(mobile_tab_button(
+            t,
+            "mobile-tab-changes",
+            "Changes",
+            &icons::DIFF_MODIFIED,
+            s.active_tab == SidebarTab::Changes,
+            |s: &mut AppState| s.set_tab(SidebarTab::Changes),
+        ))
+        .child(mobile_tab_button(
+            t,
+            "mobile-tab-history",
+            "History",
+            &icons::HISTORY,
+            s.active_tab == SidebarTab::History,
+            |s: &mut AppState| s.set_tab(SidebarTab::History),
+        ))
+}
+
+#[cfg(target_os = "android")]
+fn mobile_empty_state(t: &theme::GitTheme) -> El {
+    col()
+        .key("mobile-empty-state")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .justify_center()
+        .padding(18.0)
+        .gap(14.0)
+        .radius(18.0)
+        .fill(t.box_bg)
+        .border(1.0, t.border)
+        .child(rune::icon(&icons::REPO, 38.0).color(t.text_muted))
+        .child(text("Start with a repository").font(FONT_LG).color(t.text))
+        .child(
+            text("Open a Git project from your phone, or clone one into shared storage.")
+                .font(FONT_UI)
+                .color(t.text_secondary)
+                .wrap(),
+        )
+        .child(
+            theme::primary_button(
+                t,
+                "mobile-add-local",
+                "Add local repository",
+                true,
+                |s: &mut AppState, _| {
+                    s.clear_modal_fields();
+                    s.dialog = Dialog::AddLocalRepository;
+                },
+            )
+            .w_full()
+            .h(48.0),
+        )
+        .child(
+            theme::secondary_button(
+                t,
+                "mobile-clone",
+                "Clone a repository",
+                true,
+                |s: &mut AppState, _| s.execute_context_action(ContextMenuAction::OpenCloneDialog),
+            )
+            .w_full()
+            .h(48.0),
+        )
+        .child(
+            text("/storage/emulated/0")
+                .font(theme::FONT_MONO_SM)
+                .color(t.text_muted),
+        )
+}
+
+#[cfg(target_os = "android")]
+fn mobile_detail_header(s: &AppState, t: &theme::GitTheme) -> El {
+    let title = match s.active_tab {
+        SidebarTab::Changes => "File changes",
+        SidebarTab::History => "Commit details",
+    };
+    let subtitle = match s.active_tab {
+        SidebarTab::Changes => s.active_change_path.as_deref().unwrap_or("Selected file"),
+        SidebarTab::History => s.selected_commit_shas.first().map(|sha| &sha[..sha.len().min(10)]).unwrap_or("Selected commit"),
+    };
+    row()
+        .key("mobile-detail-header")
+        .w_full()
+        .h(48.0)
+        .gap(10.0)
+        .center_y()
+        .child(
+            row()
+                .key("mobile-detail-back")
+                .size(44.0, 44.0)
+                .center()
+                .radius(12.0)
+                .fill(t.box_bg)
+                .border(1.0, t.border)
+                .hover_fill(t.box_hover_bg)
+                .cursor(Cursor::Pointer)
+                .on_press(|s: &mut AppState| s.mobile_detail_open = false)
+                .child(rune::icon(&icons::CHEVRON_RIGHT, 18.0).color(t.text).rotate(180.0)),
+        )
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(1.0)
+                .child(text(title).font(FONT_UI_SEMIBOLD).color(t.text))
+                .child(text(subtitle.to_string()).font(theme::FONT_XS).color(t.text_secondary).truncate()),
+        )
+}
+
+#[cfg(target_os = "android")]
+fn mobile_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
+    let t = s.theme();
+    let [safe_top, safe_right, safe_bottom, safe_left] = cx.safe_area();
+    let keyboard = cx.keyboard_inset();
+    let bottom_inset = safe_bottom.max(keyboard);
+    let show_navigation = keyboard <= 0.0;
+
+    let main = if s.selected_repo().is_none() {
+        mobile_empty_state(&t)
+    } else if s.mobile_detail_open {
+        match s.active_tab {
+            SidebarTab::Changes => diff_view::changes_diff_pane(s, &t),
+            SidebarTab::History => history::mobile_detail_pane(s, &t),
+        }
+    } else {
+        match s.active_tab {
+            SidebarTab::Changes => changes::sidebar(s, &t),
+            SidebarTab::History => history::sidebar(s, &t),
+        }
+    };
+
+    let mut content = col()
+        .key("mobile-app-content")
+        .w_full()
+        .h_full()
+        .pt(safe_top + 8.0)
+        .pr(safe_right + 12.0)
+        .pb(bottom_inset + 10.0)
+        .pl(safe_left + 12.0)
+        .gap(10.0)
+        .fill(t.bg)
+        .child(mobile_toolbar(s, &t));
+
+    if s.mobile_detail_open {
+        content = content.child(mobile_detail_header(s, &t));
+    }
+    if let Some(banner) = dialogs::banner_view(s, &t) {
+        content = content.child(banner);
+    }
+    content = content.child(main.w_full().grow(1.0).min_h(0.0));
+
+    if show_navigation {
+        content = content.child(mobile_bottom_navigation(s, &t));
+    }
+
+    let mut root = el()
+        .key("mobile-root")
+        .w_full()
+        .h_full()
+        .fill(t.bg)
+        .child(content);
+
+    if let Some(foldout) = foldouts::view(s, &t, safe_top + 8.0) {
+        root = root.child(foldout);
+    }
+    if let Some(dialog) = dialogs::dialog_overlay(s, &t) {
+        root = root.child(dialog);
+    }
+    if let Some(menu) = dialogs::context_menu_overlay(s, &t) {
+        root = root.child(menu);
+    }
+    if let Some(toasts) = dialogs::toast_overlay(s, &t) {
+        root = root.child(toasts);
+    }
+    root
+}
+
+fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
+    #[cfg(target_os = "android")]
+    { mobile_view(s, cx) }
+    #[cfg(not(target_os = "android"))]
+    { desktop_view(s, cx) }
+}
+
 /// Launch the application. Shared by the desktop `graft` binary and the Android
 /// `graft-android` cdylib: Rune's window abstraction adapts to the platform, so
 /// the same spec works on every target.
 pub fn run() {
     rune::set_app_id("io.github.flessan.desktop");
+    let min_size = if cfg!(target_os = "android") {
+        None
+    } else {
+        Some((900.0, 580.0))
+    };
+    let initial_size = if cfg!(target_os = "android") {
+        (390.0, 844.0)
+    } else {
+        (1280.0, 820.0)
+    };
     let spec = AppSpec::<AppState> {
-        min_size: Some((900.0, 580.0)),
+        min_size,
         scenes: SCENES,
         fonts: rune_theme_opencode::FONTS,
         families: rune_theme_opencode::FAMILIES,
         setup: Some(setup),
         poll: Some(poll),
         on_key: Some(on_key),
-        ..AppSpec::new("flessan/desktop", (1280.0, 820.0), init, view)
+        ..AppSpec::new("flessan/desktop", initial_size, init, view)
     };
     let app = App::new(spec);
     // macOS: full-size content with drag regions and the traffic lights centred in the 28px

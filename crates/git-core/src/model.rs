@@ -717,7 +717,13 @@ pub struct AppPrefs {
 
 impl Default for AppPrefs {
     fn default() -> Self {
+        #[cfg(not(target_os = "android"))]
+        #[cfg(not(target_os = "android"))]
         let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
+        #[cfg(target_os = "android")]
+        let clone_base_dir = PathBuf::from("/storage/emulated/0");
+        #[cfg(not(target_os = "android"))]
+        let clone_base_dir = home.join("dev");
         Self {
             theme: ThemePreference::Dark,
             diff_mode: DiffLayoutMode::Unified,
@@ -739,7 +745,7 @@ impl Default for AppPrefs {
             default_branch_name: "main".into(),
             git_user_name: String::new(),
             git_user_email: String::new(),
-            clone_base_dir: home.join("dev"),
+            clone_base_dir,
             sidebar_width: 260,
             commit_files_width: 240,
             repo_prefs: BTreeMap::new(),

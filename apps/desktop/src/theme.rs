@@ -40,13 +40,13 @@ pub const SIDEBAR_MAX_W: f32 = 520.0;
 pub const COMMIT_FILES_MIN_W: f32 = 180.0;
 pub const COMMIT_FILES_MAX_W: f32 = 460.0;
 /// GitHub Desktop's --spacing (10px) and --spacing-half.
-pub const SPACING: f32 = 10.0;
-pub const SPACING_HALF: f32 = 5.0;
-/// GitHub Desktop's 25px --button-height / text field height plus Rune's 1px hairline.
-pub const CONTROL_HEIGHT: f32 = 26.0;
-/// Rune radius scale (md 6, sm 4); md is also GitHub Desktop's --border-radius.
-pub const RADIUS: f32 = 6.0;
-pub const RADIUS_SM: f32 = 4.0;
+pub const SPACING: f32 = if cfg!(target_os = "android") { 12.0 } else { 10.0 };
+pub const SPACING_HALF: f32 = if cfg!(target_os = "android") { 6.0 } else { 5.0 };
+/// Desktop controls follow GitHub Desktop; Android controls use a larger touch target.
+pub const CONTROL_HEIGHT: f32 = if cfg!(target_os = "android") { 44.0 } else { 26.0 };
+/// Slightly softer corners on the mobile surface, matching the platform's touch-first layout.
+pub const RADIUS: f32 = if cfg!(target_os = "android") { 12.0 } else { 6.0 };
+pub const RADIUS_SM: f32 = if cfg!(target_os = "android") { 8.0 } else { 4.0 };
 
 /// Smooth critically-damped Rune springs (bounce = 0, matching the kit's motion tokens).
 pub const SPRING_POPOVER: Spring = Spring::new(0.24, 0.0);
@@ -58,24 +58,41 @@ pub const HOVER_IN: Curve = Curve::tween(0.0, Easing::LINEAR);
 pub const HOVER_OUT: Curve = Curve::tween(0.10, Easing::EASE_OUT);
 
 /// GitHub Desktop's 12px UI scale set in Rune's Inter (variable weights 440 / 530 / 600).
-pub const FONT_UI: TextStyle = TextStyle::new(12.0, 440.0).lh(16.0);
-pub const FONT_UI_MEDIUM: TextStyle = TextStyle::new(12.0, 530.0).lh(16.0);
-pub const FONT_UI_SEMIBOLD: TextStyle = TextStyle::new(12.0, 600.0).lh(16.0);
-pub const FONT_UI_NUM: TextStyle = TextStyle::new(12.0, 530.0).lh(16.0).features("'tnum' 1");
-pub const FONT_SM: TextStyle = TextStyle::new(11.0, 440.0).lh(15.0).tracking(0.05);
-pub const FONT_SM_MEDIUM: TextStyle = TextStyle::new(11.0, 530.0).lh(15.0).tracking(0.05);
-pub const FONT_SM_SEMIBOLD: TextStyle = TextStyle::new(11.0, 600.0).lh(15.0).tracking(0.05);
+pub const FONT_UI: TextStyle = TextStyle::new(if cfg!(target_os = "android") { 14.0 } else { 12.0 }, 440.0)
+    .lh(if cfg!(target_os = "android") { 20.0 } else { 16.0 });
+pub const FONT_UI_MEDIUM: TextStyle = TextStyle::new(if cfg!(target_os = "android") { 14.0 } else { 12.0 }, 530.0)
+    .lh(if cfg!(target_os = "android") { 20.0 } else { 16.0 });
+pub const FONT_UI_SEMIBOLD: TextStyle = TextStyle::new(if cfg!(target_os = "android") { 14.0 } else { 12.0 }, 600.0)
+    .lh(if cfg!(target_os = "android") { 20.0 } else { 16.0 });
+pub const FONT_UI_NUM: TextStyle = TextStyle::new(if cfg!(target_os = "android") { 14.0 } else { 12.0 }, 530.0)
+    .lh(if cfg!(target_os = "android") { 20.0 } else { 16.0 })
+    .features("'tnum' 1");
+pub const FONT_SM: TextStyle = TextStyle::new(if cfg!(target_os = "android") { 12.0 } else { 11.0 }, 440.0)
+    .lh(if cfg!(target_os = "android") { 17.0 } else { 15.0 })
+    .tracking(0.05);
+pub const FONT_SM_MEDIUM: TextStyle = TextStyle::new(if cfg!(target_os = "android") { 12.0 } else { 11.0 }, 530.0)
+    .lh(if cfg!(target_os = "android") { 17.0 } else { 15.0 })
+    .tracking(0.05);
+pub const FONT_SM_SEMIBOLD: TextStyle = TextStyle::new(if cfg!(target_os = "android") { 12.0 } else { 11.0 }, 600.0)
+    .lh(if cfg!(target_os = "android") { 17.0 } else { 15.0 })
+    .tracking(0.05);
 pub const FONT_SM_NUM: TextStyle = TextStyle::new(11.0, 530.0)
     .lh(15.0)
     .tracking(0.05)
     .features("'tnum' 1");
-pub const FONT_XS: TextStyle = TextStyle::new(10.0, 600.0)
-    .lh(13.0)
+pub const FONT_XS: TextStyle = TextStyle::new(if cfg!(target_os = "android") { 11.0 } else { 10.0 }, 600.0)
+    .lh(if cfg!(target_os = "android") { 15.0 } else { 13.0 })
     .tracking(0.1)
     .features("'tnum' 1");
-pub const FONT_MD: TextStyle = TextStyle::new(14.0, 600.0).lh(19.0).tracking(-0.05);
-pub const FONT_LG: TextStyle = TextStyle::new(18.0, 600.0).lh(24.0).tracking(-0.2);
-pub const FONT_XL: TextStyle = TextStyle::new(26.0, 380.0).lh(32.0).tracking(-0.4);
+pub const FONT_MD: TextStyle = TextStyle::new(if cfg!(target_os = "android") { 16.0 } else { 14.0 }, 600.0)
+    .lh(if cfg!(target_os = "android") { 22.0 } else { 19.0 })
+    .tracking(-0.05);
+pub const FONT_LG: TextStyle = TextStyle::new(if cfg!(target_os = "android") { 20.0 } else { 18.0 }, 600.0)
+    .lh(if cfg!(target_os = "android") { 27.0 } else { 24.0 })
+    .tracking(-0.2);
+pub const FONT_XL: TextStyle = TextStyle::new(if cfg!(target_os = "android") { 28.0 } else { 26.0 }, 380.0)
+    .lh(if cfg!(target_os = "android") { 35.0 } else { 32.0 })
+    .tracking(-0.4);
 /// IBM Plex Mono at 12px: every glyph advances 0.6 em (MONO_ADVANCE).
 pub const FONT_DIFF: TextStyle = TextStyle::new(12.0, 400.0).mono().lh(20.0);
 pub const FONT_DIFF_NUM: TextStyle = TextStyle::new(11.0, 400.0)

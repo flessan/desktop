@@ -20,6 +20,14 @@ pub fn load_store() -> PersistedStore {
         .and_then(|raw| serde_json::from_str::<PersistedStore>(&raw).ok())
         .unwrap_or_else(default_store);
 
+    #[cfg(target_os = "android")]
+    if let Some(home) = dirs::home_dir()
+        && store.prefs.clone_base_dir == home.join("dev")
+    {
+        // Migrate only the old default. Keep any custom clone folder the user configured.
+        store.prefs.clone_base_dir = PathBuf::from("/storage/emulated/0");
+    }
+
     for repo in &mut store.repositories {
         repo.missing = !repo.path.exists();
     }

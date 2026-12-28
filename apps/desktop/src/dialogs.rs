@@ -4,10 +4,9 @@
 use std::path::{Path, PathBuf};
 
 use git_core::*;
-use rune::{
-    Align, Color, Cursor, El, FileDialogOptions, Icon, ScrollSpec, Side, TextEdit, Transition, col,
-    el, icon, row, text, text_input,
-};
+use rune::{Align, Color, Cursor, El, Icon, ScrollSpec, Side, TextEdit, Transition, col, el, icon, row, text, text_input};
+#[cfg(not(target_os = "android"))]
+use rune::FileDialogOptions;
 
 use crate::icons;
 use crate::state::{
@@ -144,6 +143,8 @@ fn path_field(
     start: PathBuf,
     access: fn(&mut AppState) -> &mut TextEdit,
 ) -> El {
+    #[cfg(target_os = "android")]
+    let _ = &start;
     form_field(
         t,
         label,
@@ -156,33 +157,48 @@ fn path_field(
                     .grow(1.0)
                     .min_w(0.0),
             )
-            .child(theme::secondary_button(
-                t,
-                format!("{key}-choose"),
-                "Choose…",
-                true,
-                move |s: &mut AppState, tx: &mut rune::Tx| {
-                    let typed = access(s).text.trim().to_string();
-                    let directory = if typed.is_empty() {
-                        start.clone()
-                    } else {
-                        PathBuf::from(typed)
-                    };
-                    tx.open_folder(
-                        FileDialogOptions {
-                            directory: Some(directory),
-                            ..Default::default()
+            .child({
+                #[cfg(target_os = "android")]
+                {
+                    theme::secondary_button(
+                        t,
+                        format!("{key}-storage-root"),
+                        "Storage root",
+                        true,
+                        move |s: &mut AppState, _| {
+                            access(s).replace_text("/storage/emulated/0".to_string());
                         },
-                        move |s: &mut AppState, result, _| match result {
-                            Ok(Some(path)) => {
-                                access(s).replace_text(path.to_string_lossy().to_string())
-                            }
-                            Ok(None) => {}
-                            Err(err) => tracing::warn!(%err, "failed to choose folder"),
+                    )
+                }
+                #[cfg(not(target_os = "android"))]
+                {
+                    theme::secondary_button(
+                        t,
+                        format!("{key}-choose"),
+                        "Choose…",
+                        true,
+                        move |s: &mut AppState, tx: &mut rune::Tx| {
+                            let typed = access(s).text.trim().to_string();
+                            let directory = if typed.is_empty() {
+                                start.clone()
+                            } else {
+                                PathBuf::from(typed)
+                            };
+                            tx.open_folder(
+                                FileDialogOptions {
+                                    directory: Some(directory),
+                                    ..Default::default()
+                                },
+                                move |s: &mut AppState, result, _| match result {
+                                    Ok(Some(path)) => access(s).replace_text(path.to_string_lossy().to_string()),
+                                    Ok(None) => {}
+                                    Err(err) => tracing::warn!(%err, "failed to choose folder"),
+                                },
+                            );
                         },
-                    );
-                },
-            )),
+                    )
+                }
+            }),
     )
 }
 
@@ -1119,20 +1135,32 @@ fn add_local_repository(s: &AppState, t: &GitTheme) -> El {
     let body = dialog_body()
         .child(dialog_subtitle(
             t,
-            "Add a Git repository from your local file system.",
+            if cfg!(target_os = "android") {
+                "Add a repository from shared storage on this device."
+            } else {
+                "Add a Git repository from your local file system."
+            },
         ))
         .child(path_field(
             t,
             "Local path",
             "add-local-path",
             &s.modal_field_1,
-            "/path/to/repository",
+            if cfg!(target_os = "android") {
+                "/storage/emulated/0/Projects/my-repository"
+            } else {
+                "/path/to/repository"
+            },
             s.store.prefs.clone_base_dir.clone(),
             |s: &mut AppState| &mut s.modal_field_1,
         ))
         .child(hint_text(
             t,
-            "Enter the path to a repository that already exists on your machine.",
+            if cfg!(target_os = "android") {
+                "Use a folder under /storage/emulated/0. Android will ask for shared-storage access the first time."
+            } else {
+                "Enter the path to a repository that already exists on your machine."
+            },
         ));
     dialog_card(t, "dialog-add-local", "Add existing repository", 500.0)
         .child(body)

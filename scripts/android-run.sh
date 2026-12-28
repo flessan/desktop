@@ -129,7 +129,9 @@ rm -rf "$OUT"
 mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/apk/lib/$ABI"
 
 echo "Compiling Kotlin host (dev.rune)..."
-kotlinc -cp "$ANDROID_JAR" -jvm-target 11 -d "$OUT/classes.jar" "$KOTLIN_HOST"/*.kt
+kotlinc -cp "$ANDROID_JAR" -jvm-target 11 -d "$OUT/classes.jar" \
+  "$KOTLIN_HOST"/*.kt \
+  "$ROOT/apps/android/src/main/java/io/github/flessan/desktop/DesktopActivity.kt"
 
 KOTLINC_BIN="$(command -v kotlinc || true)"
 if [ -z "$KOTLINC_BIN" ]; then

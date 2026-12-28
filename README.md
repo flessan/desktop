@@ -106,3 +106,11 @@ MIT. See [LICENSE](LICENSE).
 ## Acknowledgements
 
 - [Rune](https://github.com/anomalyco/rune), the native UI framework.
+
+
+### Android shared storage
+
+The Android build uses a phone-first, single-pane layout and stores new clone targets under
+`/storage/emulated/0`. On Android 11 and newer, the app asks the user to enable **Allow access
+to manage all files** so Git can read and write working trees and their hidden `.git` metadata.
+The app's settings and account tokens remain in Android's private app-data directory.

@@ -32,6 +32,12 @@ jobs:
           test -s website/app.js
           test -s website/favicon.svg
           test -s website/og.svg
+      - name: Check website JavaScript syntax
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate website script
+        run: node --check website/app.js
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload website artifact

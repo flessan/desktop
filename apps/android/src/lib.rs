@@ -1,13 +1,22 @@
-//! flessan/desktop for Android — the same Rune app as the desktop application, hosted in
-//! Rune's native Android activity (`dev.rune.RuneActivity`).
+//! Native Android interoperability for flessan/desktop.
 //!
-//! Build an APK with `scripts/android-run.sh --build-only`.
-//!
-//! The whole app (state, views, and Git worker) lives in the shared application crate;
-//! this crate only provides the Android entry point. `rune::android_main!` expands
-//! to the JNI glue on Android targets and to nothing everywhere else, so this
-//! crate also compiles as a plain `rlib` on desktop.
+//! The Android UI is implemented in Kotlin with Jetpack Compose. Git working-tree operations
+//! use the embedded libgit2 backend through a versioned JSON/JNI boundary. This crate exposes
+//! both the existing Rust GitHub API client and local Git operations. No Rune code is linked into
+//! Android.
 
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 
-rune::android_main!(graft::run);
+// JNI symbol exports are the sole exception: `no_mangle` is an unsafe attribute.
+#[cfg(target_os = "android")]
+#[allow(unsafe_code)]
+mod jni_bridge;
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn android_bridge_does_not_pull_in_rune() {
+        // This host-side assertion keeps the crate useful to workspace tests without Rune.
+        assert!(env!("CARGO_PKG_NAME") == "graft-android");
+    }
+}

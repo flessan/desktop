@@ -4,8 +4,8 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 
-# Android loads the app through `JNI_OnLoad` in this shared library; the `rlib`
-# half lets host-side tests link the same crate.
+# Android loads only the small JNI bridge. The Rune desktop application is deliberately
+# not a dependency of this crate: Android has its own Kotlin/Compose frontend.
 [lib]
 crate-type = ["cdylib", "rlib"]
 
@@ -13,5 +13,11 @@ crate-type = ["cdylib", "rlib"]
 workspace = true
 
 [dependencies]
-graft = { path = "../desktop" }
-rune.workspace = true
+git-core = { path = "../../crates/git-core" }
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+git-core = { path = "../../crates/git-core", features = ["embedded-git"] }
+# Keep the JNI version aligned with the version already present in Cargo.lock.
+jni = "=0.21.1"

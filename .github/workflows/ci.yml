@@ -25,6 +25,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -37,6 +38,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo test --workspace --all-targets --locked
+          cargo test -p git-core --features embedded-git --locked
 
   clippy:
     strategy:
@@ -60,13 +62,26 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Install Rust and Android target
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v4
+      - name: Install Android platform and NDK
+        shell: bash
         run: |
-          rustup toolchain install stable
-          rustup target add x86_64-linux-android
+          set -euo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/.android/sdk}}"
+          sdkmanager --sdk_root="$sdk_root" \
+            "platforms;android-35" "build-tools;35.0.0" "ndk;27.1.12297006"
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: android-apk-x86_64
@@ -75,12 +90,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ndk_bin="${ANDROID_NDK_LATEST_HOME:?}/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          cc_path=$(ls -1 "${ndk_bin}/x86_64-linux-android"*-clang | sort -V | tail -n 1)
+          sdk_root="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          ndk="$sdk_root/ndk/27.1.12297006"
+          ndk_bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          cc_path=$(find "$ndk_bin" -maxdepth 1 -name 'x86_64-linux-android*-clang' | sort -V | tail -n 1)
           export CC_x86_64_linux_android="$cc_path"
-          export AR_x86_64_linux_android="${ndk_bin}/llvm-ar"
+          export AR_x86_64_linux_android="$ndk_bin/llvm-ar"
+          export RANLIB_x86_64_linux_android="$ndk_bin/llvm-ranlib"
+          export RANLIB="$ndk_bin/llvm-ranlib"
           export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$cc_path"
-          cargo check --locked --target x86_64-linux-android -p graft-android
+          cargo check --locked --target x86_64-linux-android -p graft-android --message-format short
       - name: Build debug APK
-        shell: bash
         run: bash scripts/android-run.sh --build-only --abi x86_64
+      - name: Run Android unit tests
+        run: cd apps/android && ./gradlew --no-daemon testDebugUnitTest

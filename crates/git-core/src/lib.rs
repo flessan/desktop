@@ -3,6 +3,8 @@
 pub mod branch_ops;
 pub mod commit_ops;
 pub mod diff;
+#[cfg(feature = "embedded-git")]
+pub mod embedded;
 pub mod git_exec;
 pub mod github;
 pub mod history;

@@ -1,0 +1,156 @@
+package io.github.flessan.desktop
+
+import android.content.Context
+import org.json.JSONException
+import org.json.JSONObject
+
+/** SharedPreferences is committed synchronously on the IO dispatcher: one atomic preference write. */
+class PreferencesStore(context: Context) {
+    private val preferences = context.getSharedPreferences("flessan.preferences.v2", Context.MODE_PRIVATE)
+
+    fun load(): AppPreferences {
+        val p = preferences
+        return AppPreferences(
+            themeMode = readEnum(p.getString("theme", ThemeMode.SYSTEM.name), ThemeMode::valueOf, ThemeMode.SYSTEM),
+            dynamicColor = p.getBoolean("dynamicColor", true),
+            accentColor = p.getString("accentColor", "BLUE") ?: "BLUE",
+            compactDensity = p.getBoolean("compactDensity", false),
+            textScale = p.getFloat("textScale", 1f),
+            reducedMotion = p.getBoolean("reducedMotion", false),
+            highContrast = p.getBoolean("highContrast", false),
+            diffMode = readEnum(p.getString("diffMode", DiffMode.UNIFIED.name), DiffMode::valueOf, DiffMode.UNIFIED),
+            contextLines = p.getInt("contextLines", 3),
+            showLineNumbers = p.getBoolean("showLineNumbers", true),
+            showWhitespace = p.getBoolean("showWhitespace", false),
+            syntaxHighlighting = p.getBoolean("syntaxHighlighting", true),
+            diffTextScale = p.getFloat("diffTextScale", 1f),
+            cloneLocation = p.getString("cloneLocation", "") ?: "",
+            defaultBranch = p.getString("defaultBranch", "main") ?: "main",
+            pullStrategy = readEnum(p.getString("pullStrategy", PullStrategy.MERGE.name), PullStrategy::valueOf, PullStrategy.MERGE),
+            autoFetchIntervalMinutes = p.getInt("autoFetchIntervalMinutes", 0),
+            pruneStaleBranches = p.getBoolean("pruneStaleBranches", true),
+            pushTags = p.getBoolean("pushTags", false),
+            confirmDestructive = p.getBoolean("confirmDestructive", true),
+            authorName = p.getString("authorName", "") ?: "",
+            authorEmail = p.getString("authorEmail", "") ?: "",
+            language = readEnum(p.getString("language", AppLanguage.ENGLISH.name), AppLanguage::valueOf, AppLanguage.ENGLISH),
+            operationNotifications = p.getBoolean("operationNotifications", true),
+            hapticFeedback = p.getBoolean("hapticFeedback", true),
+        ).validated()
+    }
+
+    fun save(value: AppPreferences) {
+        val v = value.validated()
+        val changed = preferences.edit()
+            .putString("theme", v.themeMode.name)
+            .putBoolean("dynamicColor", v.dynamicColor)
+            .putString("accentColor", v.accentColor)
+            .putBoolean("compactDensity", v.compactDensity)
+            .putFloat("textScale", v.textScale)
+            .putBoolean("reducedMotion", v.reducedMotion)
+            .putBoolean("highContrast", v.highContrast)
+            .putString("diffMode", v.diffMode.name)
+            .putInt("contextLines", v.contextLines)
+            .putBoolean("showLineNumbers", v.showLineNumbers)
+            .putBoolean("showWhitespace", v.showWhitespace)
+            .putBoolean("syntaxHighlighting", v.syntaxHighlighting)
+            .putFloat("diffTextScale", v.diffTextScale)
+            .putString("cloneLocation", v.cloneLocation)
+            .putString("defaultBranch", v.defaultBranch)
+            .putString("pullStrategy", v.pullStrategy.name)
+            .putInt("autoFetchIntervalMinutes", v.autoFetchIntervalMinutes)
+            .putBoolean("pruneStaleBranches", v.pruneStaleBranches)
+            .putBoolean("pushTags", v.pushTags)
+            .putBoolean("confirmDestructive", v.confirmDestructive)
+            .putString("authorName", v.authorName)
+            .putString("authorEmail", v.authorEmail)
+            .putString("language", v.language.name)
+            .putBoolean("operationNotifications", v.operationNotifications)
+            .putBoolean("hapticFeedback", v.hapticFeedback)
+            .putInt("version", AppPreferences.CURRENT_VERSION)
+        if (!changed.commit()) error("Could not save preferences")
+    }
+
+    fun reset() {
+        if (!preferences.edit().clear().commit()) error("Could not reset preferences")
+    }
+
+    /** Export deliberately has no account, token, credential, or secret field. */
+    fun exportJson(): String {
+        val v = load()
+        return JSONObject()
+            .put("version", AppPreferences.CURRENT_VERSION)
+            .put("themeMode", v.themeMode.name)
+            .put("dynamicColor", v.dynamicColor)
+            .put("accentColor", v.accentColor)
+            .put("compactDensity", v.compactDensity)
+            .put("textScale", v.textScale)
+            .put("reducedMotion", v.reducedMotion)
+            .put("highContrast", v.highContrast)
+            .put("diffMode", v.diffMode.name)
+            .put("contextLines", v.contextLines)
+            .put("showLineNumbers", v.showLineNumbers)
+            .put("showWhitespace", v.showWhitespace)
+            .put("syntaxHighlighting", v.syntaxHighlighting)
+            .put("diffTextScale", v.diffTextScale)
+            .put("cloneLocation", v.cloneLocation)
+            .put("defaultBranch", v.defaultBranch)
+            .put("pullStrategy", v.pullStrategy.name)
+            .put("autoFetchIntervalMinutes", v.autoFetchIntervalMinutes)
+            .put("pruneStaleBranches", v.pruneStaleBranches)
+            .put("pushTags", v.pushTags)
+            .put("confirmDestructive", v.confirmDestructive)
+            .put("authorName", v.authorName)
+            .put("authorEmail", v.authorEmail)
+            .put("language", v.language.name)
+            .put("operationNotifications", v.operationNotifications)
+            .put("hapticFeedback", v.hapticFeedback)
+            .toString(2)
+    }
+
+    fun importJson(raw: String) {
+        try {
+            val objectValue = JSONObject(raw)
+            if (objectValue.has("token") || objectValue.has("accessToken") || objectValue.has("accounts")) {
+                throw IllegalArgumentException("Settings exports cannot contain accounts or tokens")
+            }
+            val current = load()
+            fun string(key: String, fallback: String) = objectValue.optString(key, fallback)
+            fun boolean(key: String, fallback: Boolean) = if (objectValue.has(key)) objectValue.getBoolean(key) else fallback
+            fun int(key: String, fallback: Int) = if (objectValue.has(key)) objectValue.getInt(key) else fallback
+            fun float(key: String, fallback: Float) = if (objectValue.has(key)) objectValue.getDouble(key).toFloat() else fallback
+            save(current.copy(
+                themeMode = readEnum(string("themeMode", current.themeMode.name), ThemeMode::valueOf, current.themeMode),
+                dynamicColor = boolean("dynamicColor", current.dynamicColor),
+                accentColor = string("accentColor", current.accentColor),
+                compactDensity = boolean("compactDensity", current.compactDensity),
+                textScale = float("textScale", current.textScale),
+                reducedMotion = boolean("reducedMotion", current.reducedMotion),
+                highContrast = boolean("highContrast", current.highContrast),
+                diffMode = readEnum(string("diffMode", current.diffMode.name), DiffMode::valueOf, current.diffMode),
+                contextLines = int("contextLines", current.contextLines),
+                showLineNumbers = boolean("showLineNumbers", current.showLineNumbers),
+                showWhitespace = boolean("showWhitespace", current.showWhitespace),
+                syntaxHighlighting = boolean("syntaxHighlighting", current.syntaxHighlighting),
+                diffTextScale = float("diffTextScale", current.diffTextScale),
+                cloneLocation = string("cloneLocation", current.cloneLocation),
+                defaultBranch = string("defaultBranch", current.defaultBranch),
+                pullStrategy = readEnum(string("pullStrategy", current.pullStrategy.name), PullStrategy::valueOf, current.pullStrategy),
+                autoFetchIntervalMinutes = int("autoFetchIntervalMinutes", current.autoFetchIntervalMinutes),
+                pruneStaleBranches = boolean("pruneStaleBranches", current.pruneStaleBranches),
+                pushTags = boolean("pushTags", current.pushTags),
+                confirmDestructive = boolean("confirmDestructive", current.confirmDestructive),
+                authorName = string("authorName", current.authorName),
+                authorEmail = string("authorEmail", current.authorEmail),
+                language = readEnum(string("language", current.language.name), AppLanguage::valueOf, current.language),
+                operationNotifications = boolean("operationNotifications", current.operationNotifications),
+                hapticFeedback = boolean("hapticFeedback", current.hapticFeedback),
+            ))
+        } catch (error: JSONException) {
+            throw IllegalArgumentException("Invalid preferences JSON", error)
+        }
+    }
+
+    private fun <T> readEnum(value: String?, parser: (String) -> T, fallback: T): T =
+        try { value?.let(parser) ?: fallback } catch (_: IllegalArgumentException) { fallback }
+}

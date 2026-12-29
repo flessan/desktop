@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">flessan/desktop</string>
+    <string name="home_title">Your repositories</string>
+    <string name="open_local">Open local repository</string>
+    <string name="clone_repository">Clone repository</string>
+    <string name="changes">Changes</string>
+    <string name="history">History</string>
+    <string name="branches">Branches</string>
+    <string name="accounts">GitHub accounts</string>
+    <string name="preferences">Preferences</string>
+    <string name="about">About &amp; diagnostics</string>
+</resources>

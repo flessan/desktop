@@ -7,7 +7,14 @@ license.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = []
+# Android opts into the embedded libgit2 backend. Desktop keeps the default
+# subprocess implementation and does not compile these native dependencies.
+embedded-git = ["dep:git2"]
+
 [dependencies]
+git2 = { version = "=0.20.2", optional = true, default-features = false, features = ["https", "vendored-libgit2", "vendored-openssl"] }
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -17,3 +24,6 @@ ureq.workspace = true
 image.workspace = true
 jiff.workspace = true
 tracing.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

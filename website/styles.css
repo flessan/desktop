@@ -1,15 +1,18 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;650;700;750;800&display=swap');
 
 :root {
-  --page: #f3f5f7;
+  /* Flessan Desktop shares its design language with the desktop Windows build,
+     which renders the OpenCode (Rune) theme. Landing-page tokens below mirror the
+     desktop's light palette: page #F8F8F8, ink #161616, muted #5C5C5C, accent #3B5CF6. */
+  --page: #f8f8f8;
   --page-raised: #fff;
-  --ink: #202733;
-  --muted: #6f7886;
-  --subtle: #929ba8;
-  --line: #dce1e7;
-  --accent: #356ae6;
-  --accent-hover: #2859c6;
-  --green: #279566;
+  --ink: #161616;
+  --muted: #5c5c5c;
+  --subtle: #808080;
+  --line: #dbdbdb;
+  --accent: #3b5cf6;
+  --accent-hover: #2a4ad6;
+  --green: #198b43;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
   --sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
@@ -22,42 +25,42 @@ button { color: inherit; }
 svg { display: block; }
 [hidden] { display: none !important; }
 .container { width: min(1240px, calc(100% - 48px)); margin-inline: auto; }
-.skip-link { position: absolute; left: 16px; top: -60px; z-index: 50; padding: 10px 14px; border-radius: 8px; background: #202733; color: #fff; }
+.skip-link { position: absolute; left: 16px; top: -60px; z-index: 50; padding: 10px 14px; border-radius: 8px; background: #161616; color: #fff; }
 .skip-link:focus { top: 12px; }
 
-.site-header { position: sticky; top: 0; z-index: 30; height: 70px; border-bottom: 1px solid #dfe4e9; background: rgba(243,245,247,.94); backdrop-filter: blur(12px); }
+.site-header { position: sticky; top: 0; z-index: 30; height: 70px; border-bottom: 1px solid #dbdbdb; background: rgba(243,245,247,.94); backdrop-filter: blur(12px); }
 .header-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 750; letter-spacing: -.35px; white-space: nowrap; }
-.brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: #202733; color: #fff; }
+.brand-mark { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: #161616; color: #fff; }
 .brand-mark svg { width: 23px; height: 23px; }
 .brand-slash { color: var(--accent); }
-.site-nav { display: flex; align-items: center; gap: 30px; color: #596474; font-size: 12px; font-weight: 600; }
+.site-nav { display: flex; align-items: center; gap: 30px; color: #5c5c5c; font-size: 12px; font-weight: 600; }
 .site-nav a { transition: color .16s ease; }
 .site-nav a:hover, .footer-links a:hover { color: var(--accent); }
 .site-nav span { margin-left: 3px; }
 .menu-toggle { display: none; width: 40px; height: 40px; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: white; }
 .menu-toggle svg { width: 20px; height: 20px; }
 
-.intro-section { padding: 64px 0 54px; border-bottom: 1px solid #e0e5ea; background: #f7f8fa; }
+.intro-section { padding: 64px 0 54px; border-bottom: 1px solid #dbdbdb; background: #f8f8f8; }
 .intro-content { display: flex; justify-content: space-between; align-items: end; gap: 48px; }
 .intro-copy { max-width: 760px; }
-.eyebrow, .section-kicker { color: #647184; font: 10px var(--mono); letter-spacing: .7px; }
-.eyebrow { display: inline-flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid #d9e1eb; border-radius: 999px; background: #fff; }
-.eyebrow-dot { width: 7px; height: 7px; border-radius: 50%; background: #2b9a6a; }
-.eyebrow-divider { width: 1px; height: 12px; background: #d6dce4; }
-.intro-copy h1 { margin: 22px 0 15px; color: #1d2736; font-size: clamp(42px, 5.8vw, 70px); font-weight: 750; line-height: 1.01; letter-spacing: -3.5px; }
+.eyebrow, .section-kicker { color: #5c5c5c; font: 10px var(--mono); letter-spacing: .7px; }
+.eyebrow { display: inline-flex; align-items: center; gap: 9px; padding: 8px 10px; border: 1px solid #dbdbdb; border-radius: 999px; background: #fff; }
+.eyebrow-dot { width: 7px; height: 7px; border-radius: 50%; background: #198b43; }
+.eyebrow-divider { width: 1px; height: 12px; background: #dbdbdb; }
+.intro-copy h1 { margin: 22px 0 15px; color: #161616; font-size: clamp(42px, 5.8vw, 70px); font-weight: 750; line-height: 1.01; letter-spacing: -3.5px; }
 .intro-copy h1 span { color: var(--accent); }
-.intro-copy > p { max-width: 690px; margin: 0; color: #697586; font-size: 15px; line-height: 1.75; }
+.intro-copy > p { max-width: 690px; margin: 0; color: #5c5c5c; font-size: 15px; line-height: 1.75; }
 .intro-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 0 15px; border: 1px solid transparent; border-radius: 9px; font-size: 12px; font-weight: 650; transition: background .16s ease, border-color .16s ease, transform .16s ease; }
 .button:hover { transform: translateY(-1px); }
 .button-primary { background: var(--accent); color: #fff; }
 .button-primary:hover { background: var(--accent-hover); }
-.button-secondary { border-color: #d3dbe4; background: #fff; color: #354153; }
+.button-secondary { border-color: #dbdbdb; background: #fff; color: #171717; }
 .intro-facts { min-width: 260px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; padding-bottom: 6px; }
-.intro-facts div { display: grid; gap: 5px; padding-left: 13px; border-left: 1px solid #d7dee7; }
-.intro-facts strong { color: #303b4b; font-size: 12px; }
-.intro-facts span { color: #8792a1; font-size: 10px; }
+.intro-facts div { display: grid; gap: 5px; padding-left: 13px; border-left: 1px solid #dbdbdb; }
+.intro-facts strong { color: #171717; font-size: 12px; }
+.intro-facts span { color: #808080; font-size: 10px; }
 
 .interface-section { padding: 76px 0 54px; }
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 36px; margin-bottom: 26px; }
@@ -72,9 +75,25 @@ svg { display: block; }
 .theme-button svg { width: 17px; height: 17px; }
 .preview-stage { --app-bg: #14171a; --app-panel: #191d21; --app-panel-alt: #20252a; --app-toolbar: #171b1f; --app-line: #30363d; --app-text: #e5e8ec; --app-muted: #9aa3ae; --app-faint: #687381; --app-accent: #5b8dff; --app-accent-soft: #263d68; --app-green: #79c79a; --app-red: #e58c91; --app-add: #193b2b; --app-del: #45282d; position: relative; overflow: hidden; border: 1px solid #cfd6de; border-radius: 14px; background: var(--app-bg); box-shadow: 0 14px 34px #26364b12; }
 .preview-stage[data-theme="light"] { --app-bg: #f4f6f8; --app-panel: #fff; --app-panel-alt: #f0f3f6; --app-toolbar: #fff; --app-line: #dce2e8; --app-text: #293241; --app-muted: #697586; --app-faint: #919ba8; --app-accent: #356ae6; --app-accent-soft: #e5edff; --app-green: #27845e; --app-red: #c34d55; --app-add: #e8f5ed; --app-del: #fbeaec; }
+
+/* The desktop mockup renders the OpenCode (Rune) palette the desktop Windows
+   build uses, so it matches the app 1:1. Scoped to [data-device="desktop"] so the
+   Android mockup keeps its own look. */
+.preview-stage[data-device="desktop"] {
+  --app-bg: #121212; --app-panel: #161616; --app-panel-alt: #242424; --app-toolbar: #161616;
+  --app-line: #282828; --app-text: #fafafa; --app-muted: #aeaeae; --app-faint: #808080;
+  --app-accent: #3b5cf6; --app-accent-soft: #2a3b73; --app-green: #6bd586; --app-red: #f17471;
+  --app-add: #14361d; --app-del: #461516;
+}
+.preview-stage[data-device="desktop"][data-theme="light"] {
+  --app-bg: #f8f8f8; --app-panel: #ffffff; --app-panel-alt: #f2f2f2; --app-toolbar: #ffffff;
+  --app-line: #dbdbdb; --app-text: #161616; --app-muted: #5c5c5c; --app-faint: #808080;
+  --app-accent: #3b5cf6; --app-accent-soft: #e8edfe; --app-green: #198b43; --app-red: #b82d35;
+  --app-add: #e7f9ea; --app-del: #fceceb;
+}
 .preview-caption { height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid var(--app-line); background: var(--app-panel); color: var(--app-muted); font: 9px var(--mono); letter-spacing: .45px; }
 .preview-caption > span:first-child { display: flex; align-items: center; gap: 8px; }
-.preview-caption i { width: 6px; height: 6px; border-radius: 50%; background: #37a878; }
+.preview-caption i { width: 6px; height: 6px; border-radius: 50%; background: #198b43; }
 .preview-caption > span:last-child { color: var(--app-faint); }
 .desktop-preview { padding: 14px; background: var(--app-bg); }
 .desktop-app { overflow: hidden; border: 1px solid var(--app-line); border-radius: 9px; background: var(--app-bg); color: var(--app-text); }
@@ -244,15 +263,15 @@ svg { display: block; }
 .preview-note { display: flex; align-items: center; gap: 8px; margin: 11px 2px 0; color: #808b99; font-size: 10px; }
 .preview-note-dot { width: 6px; height: 6px; flex: 0 0 auto; border-radius: 50%; background: #9aa4b0; }
 
-.capabilities-section { padding: 64px 0 74px; border-top: 1px solid #e0e5ea; background: #f7f8fa; }
+.capabilities-section { padding: 64px 0 74px; border-top: 1px solid #dbdbdb; background: #f8f8f8; }
 .capabilities-inner { display: grid; grid-template-columns: .9fr 1.1fr; gap: 72px; align-items: center; }
 .capabilities-inner h2 { font-size: 35px; }
 .capability-list { display: grid; gap: 0; }
-.capability-list > div { display: flex; align-items: center; gap: 15px; padding: 14px 0; border-bottom: 1px solid #e0e5ea; }
+.capability-list > div { display: flex; align-items: center; gap: 15px; padding: 14px 0; border-bottom: 1px solid #dbdbdb; }
 .capability-list > div:last-child { border-bottom: 0; }
-.capability-icon { width: 30px; height: 30px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid #dbe2eb; border-radius: 8px; background: #fff; color: var(--accent); font: 9px var(--mono); }
+.capability-icon { width: 30px; height: 30px; flex: 0 0 auto; display: grid; place-items: center; border: 1px solid #dbdbdb; border-radius: 8px; background: #fff; color: var(--accent); font: 9px var(--mono); }
 .capability-list > div > span:last-child { display: grid; gap: 4px; }
-.capability-list b { color: #354153; font-size: 12px; }
+.capability-list b { color: #171717; font-size: 12px; }
 .capability-list small { color: #7d8897; font-size: 10px; }
 
 .downloads-section { padding: 76px 0 82px; }

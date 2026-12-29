@@ -1,24 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#f3f5f7"/>
-<rect x="64" y="58" width="54" height="54" rx="13" fill="#202733"/>
-<path d="M81 70v30m0-22h20m-20 16h20m0-16v6m0 7v6" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
-<circle cx="81" cy="70" r="3.5" fill="#f3cc62"/><circle cx="101" cy="86" r="3.5" fill="#6c91e9"/><circle cx="81" cy="100" r="3.5" fill="#65b98b"/>
-<text x="135" y="96" fill="#202733" font-family="Inter,Arial,sans-serif" font-size="27" font-weight="700">flessan<tspan fill="#356ae6">/</tspan>desktop</text>
-<text x="64" y="212" fill="#202733" font-family="Inter,Arial,sans-serif" font-size="60" font-weight="750">One Git workspace.</text>
-<text x="64" y="280" fill="#356ae6" font-family="Inter,Arial,sans-serif" font-size="60" font-weight="750">Every screen.</text>
-<text x="68" y="328" fill="#697586" font-family="Inter,Arial,sans-serif" font-size="21">Native desktop and Android interfaces.</text>
-<rect x="64" y="378" width="1072" height="185" rx="13" fill="#171b1f" stroke="#30363d"/>
-<rect x="64" y="378" width="1072" height="30" rx="13" fill="#1c2126"/>
-<path d="M64 396v12h1072v-12" fill="#1c2126"/>
+<rect width="1200" height="630" fill="#f8f8f8"/>
+<rect x="64" y="58" width="54" height="54" rx="13" fill="#161616"/>
+<path d="M81 70v30m0-22h20m-20 16h20m0-16v6m0 7v6" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round"/>
+<circle cx="81" cy="70" r="3.5" fill="#f3cc62"/><circle cx="101" cy="86" r="3.5" fill="#3b5cf6"/><circle cx="81" cy="100" r="3.5" fill="#198b43"/>
+<text x="135" y="96" fill="#161616" font-family="Inter,Arial,sans-serif" font-size="27" font-weight="700">flessan<tspan fill="#3b5cf6">/</tspan>desktop</text>
+<text x="64" y="212" fill="#161616" font-family="Inter,Arial,sans-serif" font-size="60" font-weight="750">One Git workspace.</text>
+<text x="64" y="280" fill="#3b5cf6" font-family="Inter,Arial,sans-serif" font-size="60" font-weight="750">Every screen.</text>
+<text x="68" y="328" fill="#5c5c5c" font-family="Inter,Arial,sans-serif" font-size="21">Native desktop and Android interfaces.</text>
+<rect x="64" y="378" width="1072" height="185" rx="13" fill="#161616" stroke="#282828"/>
+<rect x="64" y="378" width="1072" height="30" rx="13" fill="#242424"/>
+<path d="M64 396v12h1072v-12" fill="#242424"/>
 <circle cx="84" cy="393" r="4" fill="#d97778"/><circle cx="98" cy="393" r="4" fill="#d4b15b"/><circle cx="112" cy="393" r="4" fill="#55a77c"/>
-<rect x="64" y="408" width="300" height="155" fill="#191d21"/>
-<rect x="78" y="425" width="268" height="25" rx="5" fill="#263d68"/>
-<rect x="86" y="432" width="12" height="12" rx="3" fill="#563a32"/><rect x="106" y="435" width="110" height="5" rx="2" fill="#e5e8ec"/>
-<rect x="86" y="464" width="12" height="12" rx="3" fill="#344e79"/><rect x="106" y="467" width="130" height="5" rx="2" fill="#8792a0"/>
-<rect x="86" y="494" width="12" height="12" rx="3" fill="#344e79"/><rect x="106" y="497" width="95" height="5" rx="2" fill="#8792a0"/>
-<rect x="390" y="428" width="670" height="9" rx="3" fill="#697586"/>
-<rect x="390" y="455" width="650" height="17" rx="3" fill="#45282d"/>
-<rect x="390" y="476" width="700" height="17" rx="3" fill="#193b2b"/>
-<rect x="390" y="507" width="550" height="8" rx="3" fill="#697586"/>
-<text x="64" y="602" fill="#8390a0" font-family="Inter,Arial,sans-serif" font-size="15">flessan.github.io/desktop</text>
+<rect x="64" y="408" width="300" height="155" fill="#1c1c1c"/>
+<rect x="78" y="425" width="268" height="25" rx="5" fill="#2a3b73"/>
+<rect x="86" y="432" width="12" height="12" rx="3" fill="#563a32"/><rect x="106" y="435" width="110" height="5" rx="2" fill="#fafafa"/>
+<rect x="86" y="464" width="12" height="12" rx="3" fill="#344e79"/><rect x="106" y="467" width="130" height="5" rx="2" fill="#aeaeae"/>
+<rect x="86" y="494" width="12" height="12" rx="3" fill="#344e79"/><rect x="106" y="497" width="95" height="5" rx="2" fill="#aeaeae"/>
+<rect x="390" y="428" width="670" height="9" rx="3" fill="#aeaeae"/>
+<rect x="390" y="455" width="650" height="17" rx="3" fill="#461516"/>
+<rect x="390" y="476" width="700" height="17" rx="3" fill="#14361d"/>
+<rect x="390" y="507" width="550" height="8" rx="3" fill="#aeaeae"/>
+<text x="64" y="602" fill="#808080" font-family="Inter,Arial,sans-serif" font-size="15">flessan.github.io/desktop</text>
 </svg>

@@ -30,6 +30,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -454,16 +455,21 @@ private fun DiffText(line: DiffLineItem, preferences: AppPreferences, modifier: 
     val base = MaterialTheme.typography.bodyMedium
     val style = base.copy(fontSize = base.fontSize * preferences.diffTextScale)
     val displayed = if (preferences.showWhitespace) line.text.replace(" ", "·").replace("\t", "→\t") else line.text
+    // OpenCode diff/syntax tokens (desktop renders these from the same theme):
+    // light added #198B43 / removed #B82D35 / comment #5C5C5C / string #198B43;
+    // dark  added #6BD586 / removed #F17471 / comment #AEAEAE / string #96E3A6.
+    val colors = MaterialTheme.colorScheme
+    val isDark = colors.background.luminance() < 0.5
     val semanticColor = when (line.kind) {
-        DiffLineKind.ADDED -> if (preferences.highContrast) Color(0xFF00FF00) else Color(0xFF18794E)
-        DiffLineKind.REMOVED -> if (preferences.highContrast) Color(0xFFFF6B6B) else Color(0xFFB42318)
+        DiffLineKind.ADDED -> if (preferences.highContrast) Color(0xFF00FF00) else if (isDark) Color(0xFF6BD586) else Color(0xFF198B43)
+        DiffLineKind.REMOVED -> if (preferences.highContrast) Color(0xFFFF6B6B) else if (isDark) Color(0xFFF17471) else Color(0xFFB82D35)
         else -> MaterialTheme.colorScheme.onSurface
     }
     val color = if (!preferences.syntaxHighlighting) {
         semanticColor
     } else when {
-        line.text.trim().startsWith("//") || line.text.trim().startsWith("#") -> Color(0xFF8A5A00)
-        line.text.contains("\"") -> Color(0xFF6A3D9A)
+        line.text.trim().startsWith("//") || line.text.trim().startsWith("#") -> if (isDark) Color(0xFFAEAEAE) else Color(0xFF5C5C5C)
+        line.text.contains("\"") -> if (isDark) Color(0xFF96E3A6) else Color(0xFF198B43)
         else -> semanticColor
     }
     Text(displayed, modifier = modifier, style = style, color = color)

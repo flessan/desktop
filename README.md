@@ -15,7 +15,7 @@ This is an independent project and is not affiliated with or endorsed by GitHub.
 - **Branches and worktrees:** create, rename, switch, merge, rebase, and remove branches and worktrees, with a conflict preview and resolver.
 - **GitHub integration:** view pull requests and CI checks, open repositories on GitHub, and authenticate through GitHub CLI or a personal access token.
 - **Native desktop integration:** platform-specific window controls, editor and terminal launchers, clipboard, file manager, and Trash support.
-- **Android experiment:** the shared Rune UI can also be built as an Android debug APK. Android support is experimental.
+- **Android experiment:** an independent Kotlin/Compose frontend uses embedded libgit2 through JNI for local Git operations and Rust JNI for GitHub API requests. Android support is experimental.
 
 ## Downloads
 
@@ -70,12 +70,14 @@ Run the same core checks used by CI:
 ```sh
 cargo fmt --all --check
 cargo test --workspace --all-targets --locked
+cargo test -p git-core --features embedded-git --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
+(cd apps/android && ./gradlew --no-daemon testDebugUnitTest)
 ```
 
 ### Android APK builds
 
-Android APK builds require the Android SDK and NDK, Kotlin compiler, and the Android build-tools utilities (`aapt2`, `d8`, `zipalign`, and `apksigner`). Set `ANDROID_NDK_LATEST_HOME` or `ANDROID_NDK_HOME` to the installed NDK directory.
+Android APK builds require JDK 17, the Android SDK 35, an Android NDK, and the Gradle wrapper in `apps/android`. Set `ANDROID_HOME` or `ANDROID_SDK_ROOT`; the script discovers the installed NDK or accepts `ANDROID_NDK_LATEST_HOME`/`ANDROID_NDK_HOME`. Gradle resolves the Kotlin/Compose dependencies and performs APK assembly and signing.
 
 Build the ARM64 APK (recommended for most Android phones):
 
@@ -103,7 +105,7 @@ device.
 
 - `crates/git-core` — Git subprocess engine, diff and history parsing, GitHub integration, and persistence.
 - `apps/desktop` — shared Rune application library and native desktop executable.
-- `apps/android` — Android entry point for the shared Rune application.
+- `apps/android` — independent Kotlin/Compose Android application and Rust JNI bridge.
 - `packaging/` — platform packaging scripts used by release CI.
 - `.github/workflows/ci.yml` — formatting, tests, Clippy, and Android checks.
 - `.github/workflows/build.yml` — cross-platform release builds and GitHub Release publishing.
@@ -118,12 +120,12 @@ MIT. See [LICENSE](LICENSE).
 - [Rune](https://github.com/anomalyco/rune), the native UI framework.
 
 
-### Android shared storage
+### Android storage
 
-The Android build uses a phone-first, single-pane layout and stores new clone targets under
-`/storage/emulated/0`. On Android 11 and newer, the app asks the user to enable **Allow access
-to manage all files** so Git can read and write working trees and their hidden `.git` metadata.
-The app's settings and account tokens remain in Android's private app-data directory.
+The Android build uses a phone-first, single-pane layout and stores new clone targets under the
+app's private `filesDir/repositories` directory by default. A user-selected clone location can be
+configured in preferences, subject to Android storage access. The app does not request broad
+all-files access. Settings and account tokens remain in Android's private app-data directory.
 
 For a stable release signing key, create a keystore once and keep it private. On Windows, run
 `keytool -genkeypair -v -keystore flessan-release.keystore -alias flessan-desktop -keyalg RSA -keysize 2048 -validity 10000`.

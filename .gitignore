@@ -8,3 +8,9 @@
 
 # Local scratch (Arena session reference clones)
 .arena/
+
+# Android/Gradle outputs and locally cross-compiled JNI libraries
+.gradle/
+**/build/
+apps/android/src/main/jniLibs/
+apps/android/local.properties

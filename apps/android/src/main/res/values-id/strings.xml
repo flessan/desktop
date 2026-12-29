@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">flessan/desktop</string>
+    <string name="home_title">Repositori Anda</string>
+    <string name="open_local">Buka repositori lokal</string>
+    <string name="clone_repository">Klon repositori</string>
+    <string name="changes">Perubahan</string>
+    <string name="history">Riwayat</string>
+    <string name="branches">Cabang</string>
+    <string name="accounts">Akun GitHub</string>
+    <string name="preferences">Preferensi</string>
+    <string name="about">Tentang &amp; diagnostik</string>
+</resources>

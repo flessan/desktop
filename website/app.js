@@ -27,6 +27,9 @@
     if (!stage || !["desktop", "android"].includes(device)) return;
     if (userInitiated) userSelectedDevice = true;
     stage.dataset.device = device;
+    document.querySelectorAll("[data-preview-panel]").forEach((panel) => {
+      panel.hidden = panel.dataset.previewPanel !== device;
+    });
     deviceButtons.forEach((button) => {
       const active = button.dataset.device === device;
       button.classList.toggle("is-active", active);
@@ -125,13 +128,13 @@
   const releaseDate = document.querySelector("#release-date");
   const downloadNote = document.querySelector("#download-note");
   const platforms = [
-    { name: "Windows x64 MSI", detail: "Installer · Program Files and Start Menu", label: "Windows · Installer", pattern: /windows-x64\\.msi$/i },
-    { name: "Windows x64 ZIP", detail: "Portable · Extract and run", label: "Windows · Portable", pattern: /windows-x64\\.zip$/i },
-    { name: "Linux x86_64", detail: "TAR.GZ package", label: "Linux", pattern: /linux-x86_64\\.tar\\.gz$/i },
-    { name: "Linux ARM64", detail: "TAR.GZ package", label: "Linux ARM", pattern: /linux-arm64\\.tar\\.gz$/i },
-    { name: "Android ARM64", detail: "APK · Most Android phones", label: "Android · Preview", pattern: /android-arm64-v8a\\.apk$/i, android: true },
-    { name: "Android x86_64", detail: "APK · Emulator builds", label: "Android · Preview", pattern: /android-x86_64\\.apk$/i, android: true },
-    { name: "macOS Apple silicon", detail: "ZIP package", label: "macOS", pattern: /macos-arm64\\.zip$/i }
+    { name: "Windows x64 MSI", detail: "Installer · Program Files and Start Menu", label: "Windows · Installer", pattern: /windows-x64\.msi$/i },
+    { name: "Windows x64 ZIP", detail: "Portable · Extract and run", label: "Windows · Portable", pattern: /windows-x64\.zip$/i },
+    { name: "Linux x86_64", detail: "TAR.GZ package", label: "Linux", pattern: /linux-x86_64\.tar\.gz$/i },
+    { name: "Linux ARM64", detail: "TAR.GZ package", label: "Linux ARM", pattern: /linux-arm64\.tar\.gz$/i },
+    { name: "Android ARM64", detail: "APK · Most Android phones", label: "Android · Preview", pattern: /android-arm64-v8a\.apk$/i, android: true },
+    { name: "Android x86_64", detail: "APK · Emulator builds", label: "Android · Preview", pattern: /android-x86_64\.apk$/i, android: true },
+    { name: "macOS Apple silicon", detail: "ZIP package", label: "macOS", pattern: /macos-arm64\.zip$/i }
   ];
 
   function createDownloadCard(platform, asset) {
@@ -178,8 +181,8 @@
         });
       }
       if (downloadNote) {
-        const macIncluded = assets.some((item) => /macos-arm64\\.zip$/i.test(item.name));
-        const androidIncluded = assets.some((item) => /android-arm64-v8a\\.apk$/i.test(item.name));
+        const macIncluded = assets.some((item) => /macos-arm64\.zip$/i.test(item.name));
+        const androidIncluded = assets.some((item) => /android-arm64-v8a\.apk$/i.test(item.name));
         downloadNote.textContent = [
           androidIncluded ? "Android APKs are experimental preview builds, not Play Store releases." : "No Android APK is attached to the latest release.",
           macIncluded ? "macOS is included in this release." : "macOS is not included in the latest release."

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -26,6 +27,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -76,19 +79,19 @@ fun FlessanApp(
                         NavigationBarItem(
                             selected = route == HOME || route == REPOSITORIES,
                             onClick = { navController.navigateTop(HOME) },
-                            icon = { Text("Repos") },
+                            icon = { Icon(painterResource(R.drawable.ic_nav_repositories), contentDescription = "Repositories", modifier = Modifier.testTag("nav-icon-repositories")) },
                             label = { Text("Repos") },
                         )
                         NavigationBarItem(
                             selected = route == ACCOUNTS,
                             onClick = { navController.navigateTop(ACCOUNTS) },
-                            icon = { Text("GitHub") },
+                            icon = { Icon(painterResource(R.drawable.ic_nav_github), contentDescription = "GitHub accounts", modifier = Modifier.testTag("nav-icon-github")) },
                             label = { Text("GitHub") },
                         )
                         NavigationBarItem(
                             selected = route == PREFERENCES,
                             onClick = { navController.navigateTop(PREFERENCES) },
-                            icon = { Text("Settings") },
+                            icon = { Icon(painterResource(R.drawable.ic_nav_settings), contentDescription = "Settings", modifier = Modifier.testTag("nav-icon-settings")) },
                             label = { Text("Settings") },
                         )
                     }
@@ -102,25 +105,25 @@ fun FlessanApp(
                         NavigationRailItem(
                             selected = route == HOME || route == REPOSITORIES,
                             onClick = { navController.navigateTop(HOME) },
-                            icon = { Text("Repos") },
+                            icon = { Icon(painterResource(R.drawable.ic_nav_repositories), contentDescription = "Repositories", modifier = Modifier.testTag("nav-icon-repositories")) },
                             label = { Text("Repos") },
                         )
                         NavigationRailItem(
                             selected = route == ACCOUNTS,
                             onClick = { navController.navigateTop(ACCOUNTS) },
-                            icon = { Text("GitHub") },
+                            icon = { Icon(painterResource(R.drawable.ic_nav_github), contentDescription = "GitHub accounts", modifier = Modifier.testTag("nav-icon-github")) },
                             label = { Text("GitHub") },
                         )
                         NavigationRailItem(
                             selected = route == PREFERENCES,
                             onClick = { navController.navigateTop(PREFERENCES) },
-                            icon = { Text("Settings") },
+                            icon = { Icon(painterResource(R.drawable.ic_nav_settings), contentDescription = "Settings", modifier = Modifier.testTag("nav-icon-settings")) },
                             label = { Text("Settings") },
                         )
                         NavigationRailItem(
                             selected = route == ABOUT,
                             onClick = { navController.navigateTop(ABOUT) },
-                            icon = { Text("About") },
+                            icon = { Icon(painterResource(R.drawable.ic_nav_about), contentDescription = "About", modifier = Modifier.testTag("nav-icon-about")) },
                             label = { Text("About") },
                         )
                     }

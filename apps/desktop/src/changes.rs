@@ -77,10 +77,7 @@ pub fn no_changes_view(s: &AppState, t: &GitTheme) -> El {
     let mut suggestions: Vec<Suggestion> = Vec::new();
     let ahead = s.status.ahead_behind.ahead;
     let branch = s.current_branch_name().to_string();
-    let mac = cfg!(target_os = "macos");
-    let file_manager = if mac {
-        "Finder"
-    } else if cfg!(target_os = "windows") {
+    let file_manager = if cfg!(target_os = "windows") {
         "Explorer"
     } else {
         "File Manager"
@@ -96,7 +93,7 @@ pub fn no_changes_view(s: &AppState, t: &GitTheme) -> El {
                 if ahead == 1 { "" } else { "s" }
             )),
             menu: "Always available in the toolbar for local commits or",
-            shortcut: Some(if mac { "⌘P" } else { "Ctrl+P" }),
+            shortcut: Some("Ctrl+P"),
             button: "Push origin".into(),
             primary: true,
             action: Box::new(|s: &mut AppState| {
@@ -1237,7 +1234,7 @@ fn file_menu(s: &AppState, path: &str) -> Vec<ContextMenuItem> {
             ContextMenuAction::OpenFileInEditor(path.to_string()),
         ),
         menu_item(
-            "Reveal in Finder",
+            "Reveal in File Manager",
             false,
             true,
             ContextMenuAction::RevealFile(path.to_string()),

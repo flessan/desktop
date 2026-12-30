@@ -130,8 +130,8 @@ fn poll(s: &mut AppState, t: f64, tx: &mut Tx) -> bool {
     worker::drain_events(s, t, tx)
 }
 
-/// An app command, reachable from the native menu bar (macOS) and its keyboard shortcut (every
-/// platform). Both go through [`run_command`], so a shortcut and its menu item always agree.
+/// An app command, reachable from the app menu where supported and its keyboard shortcut on every
+/// platform. Both go through [run_command], so a shortcut and its menu item always agree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum AppCommand {
     About,
@@ -160,8 +160,8 @@ enum AppCommand {
     KeyboardShortcuts,
 }
 
-/// The command a primary-modifier chord (⌘ on macOS, Ctrl elsewhere) names, as Rune delivers
-/// it: `Key::Command` with the key's lowercase character.
+/// The command a Ctrl chord names, as Rune delivers it: Key::Command with the key's lowercase
+/// character.
 fn chord_command(c: char, shift: bool) -> Option<AppCommand> {
     use AppCommand::*;
     Some(match (c, shift) {
@@ -363,8 +363,8 @@ fn command_item(
     item
 }
 
-/// GitHub Desktop's macOS menu bar. Elsewhere Rune reports native menus as unsupported and the
-/// same commands stay reachable through `on_key`; headless runs can still fire them by id.
+/// Application menu commands. Platforms without native menu support keep the same commands
+/// reachable through on_key; headless runs can still fire them by id.
 fn with_menus(app: App<AppState>) -> App<AppState> {
     let items = [
         MenuItem::about("About flessan/desktop", |s, _| {
@@ -590,8 +590,8 @@ fn with_menus(app: App<AppState>) -> App<AppState> {
 
 fn on_key(s: &mut AppState, key: &KeyEvent, tx: &mut Tx) -> bool {
     let shift = key.mods.shift;
-    // ⌥ and, on macOS, ⌃ chords belong to the system (⌃⌘F is Enter Full Screen).
-    let foreign = key.mods.alt || (cfg!(target_os = "macos") && key.mods.ctrl);
+    // Alt-modified chords are reserved for the window manager or system.
+    let foreign = key.mods.alt;
     match &key.key {
         Key::Escape => {
             let overlays_closed = s.close_overlays();
@@ -618,9 +618,8 @@ fn on_key(s: &mut AppState, key: &KeyEvent, tx: &mut Tx) -> bool {
             }
             false
         }
-        // Ctrl+` opens the terminal: on macOS it arrives as text with ⌃ held, elsewhere Ctrl is
-        // the primary modifier and it arrives as a command chord.
-        Key::Command('`') if !cfg!(target_os = "macos") && !shift && !key.mods.alt => {
+        // Ctrl+` opens the terminal.
+        Key::Command('`') if !shift && !key.mods.alt => {
             tx.key_repeat() || run_command(s, AppCommand::OpenInTerminal)
         }
         Key::Text(t_str) if key.mods.ctrl && t_str == "`" => {
@@ -789,9 +788,8 @@ fn tab_pane_transition(tab: SidebarTab) -> Transition {
     transition
 }
 
-/// GitHub Desktop's 28px titlebar strip above the toolbar on macOS and Windows: it holds the
-/// traffic lights (or Rune's caption buttons) and moves the window. The title is centred in the
-/// window and kept clear of the controls at both ends.
+/// The 28px Windows titlebar strip above the toolbar holds Rune's caption buttons and moves the
+/// window. The title is centred and kept clear of the controls at both ends.
 fn titlebar_strip(s: &AppState, t: &theme::GitTheme, cx: &Cx<AppState>) -> Option<El> {
     let height = theme::titlebar_strip_height();
     if height <= 0.0 {
@@ -1378,11 +1376,9 @@ pub fn run() {
         ..AppSpec::new("flessan/desktop", initial_size, init, view)
     };
     let app = App::new(spec);
-    // macOS: full-size content with drag regions and the traffic lights centred in the 28px
-    // strip. Windows: Rune's custom frame with its caption buttons in the strip, no native title
-    // bar. Linux keeps the native frame, as GitHub Desktop does. Android renders edge-to-edge
-    // under Rune's native host and needs no titlebar.
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    // Windows uses Rune's custom frame with caption buttons in the 28px strip. Linux keeps the
+    // native frame, while Android renders edge-to-edge under Rune's native host.
+    #[cfg(target_os = "windows")]
     let app = app.titlebar(rune::Titlebar::new(theme::TITLEBAR_HEIGHT));
     with_menus(app).run();
 }

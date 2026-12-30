@@ -886,11 +886,6 @@ fn remove_working_path(repo_path: &Path, rel_path: &str, permanently: bool) -> R
         Err(err) => return Err(err.into()),
     };
 
-    #[cfg(target_os = "macos")]
-    if !permanently && let Some(home) = dirs::home_dir() {
-        return move_to_trash(&path, &home.join(".Trash"));
-    }
-
     #[cfg(all(target_os = "linux", not(target_os = "android")))]
     if !permanently && let Some(trash_dir) = linux_trash_dir() {
         return move_to_trash(&path, &trash_dir);
@@ -917,10 +912,7 @@ fn linux_trash_dir() -> Option<PathBuf> {
     trash_dir.is_dir().then_some(trash_dir)
 }
 
-#[cfg(any(
-    target_os = "macos",
-    all(target_os = "linux", not(target_os = "android"))
-))]
+#[cfg(all(target_os = "linux", not(target_os = "android")))]
 fn move_to_trash(path: &Path, trash_dir: &Path) -> Result<()> {
     std::fs::create_dir_all(trash_dir)?;
     let file_name = path

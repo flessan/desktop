@@ -419,7 +419,6 @@ fn detect_shells() -> Vec<ExternalShell> {
         .collect()
 }
 
-
 fn binary_on_path(name: &str) -> bool {
     let Some(path) = std::env::var_os("PATH") else {
         return false;
@@ -569,7 +568,7 @@ fn open_in_shell_linux(shell: &ExternalShell, repo_path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Reveal a file or directory in Finder / Explorer / file manager.
+/// Reveal a file or directory in the system file manager.
 pub fn reveal_in_file_manager(target: &Path) -> Result<()> {
     #[cfg(target_os = "windows")]
     {

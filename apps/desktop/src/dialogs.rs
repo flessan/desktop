@@ -4174,15 +4174,11 @@ const SHORTCUTS: &[(&str, &str)] = &[
     ("Close dialog", "Esc"),
 ];
 
-/// Shortcut glyphs for this platform: Command on macOS, Ctrl+ on Windows and Linux.
+/// Convert shared shortcut notation to the Ctrl-based Windows and Linux display.
 fn shortcut_keys(keys: &str) -> String {
-    if cfg!(target_os = "macos") {
-        keys.to_string()
-    } else {
-        keys.replace('⌘', "Ctrl+")
-            .replace('⇧', "Shift+")
-            .replace('⌃', "Ctrl+")
-    }
+    keys.replace('⌘', "Ctrl+")
+        .replace('⇧', "Shift+")
+        .replace('⌃', "Ctrl+")
 }
 
 fn keyboard_shortcuts(t: &GitTheme) -> El {

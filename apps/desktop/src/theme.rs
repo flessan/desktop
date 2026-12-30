@@ -13,14 +13,14 @@ use rune_kit::syntax::{Syntax, SyntaxTheme};
 use crate::icons;
 
 /// Exact GitHub Desktop layout metrics (app/styles/_variables.scss).
-/// Exact GitHub Desktop 28px macOS/Windows titlebar strip above the 50px toolbar.
-/// On Linux we use the native OS frame (0px custom strip), matching GitHub Desktop.
+/// Exact GitHub Desktop 28px Windows titlebar strip above the 50px toolbar.
+/// Linux uses the native OS frame (0px custom strip), matching GitHub Desktop.
 pub const TITLEBAR_HEIGHT: f32 = 28.0;
 pub const TOOLBAR_HEIGHT: f32 = 50.0;
 
 #[inline]
 pub const fn titlebar_strip_height() -> f32 {
-    if cfg!(any(target_os = "macos", target_os = "windows")) {
+    if cfg!(target_os = "windows") {
         TITLEBAR_HEIGHT
     } else {
         0.0

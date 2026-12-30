@@ -3,7 +3,7 @@
 [![CI](https://github.com/flessan/desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/flessan/desktop/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/flessan/desktop?display_name=tag)](https://github.com/flessan/desktop/releases/latest)
 
-flessan/desktop is an experimental native Git client inspired by GitHub Desktop. It is built in Rust with [Rune](https://github.com/anomalyco/rune), and targets macOS, Windows, and Linux.
+flessan/desktop is an experimental native Git client inspired by GitHub Desktop. It is built in Rust with [Rune](https://github.com/anomalyco/rune), and targets Windows, Linux, and Android.
 
 This is an independent project and is not affiliated with or endorsed by GitHub. This repository maintains the flessan/desktop application, packaging, and release pipeline.
 
@@ -23,7 +23,6 @@ Download the latest successful build from **[GitHub Releases](https://github.com
 
 | Platform | Release asset |
 | --- | --- |
-| macOS Apple silicon | `flessan-desktop-<version>-macos-arm64.zip` |
 | Linux ARM64 | `flessan-desktop-<version>-linux-arm64.tar.gz` |
 | Linux x86_64 | `flessan-desktop-<version>-linux-x86_64.tar.gz` |
 | Windows x64 installer | `flessan-desktop-<version>-windows-x64.msi` |
@@ -33,7 +32,6 @@ Download the latest successful build from **[GitHub Releases](https://github.com
 
 ### Platform notes
 
-- **macOS:** the app is ad-hoc signed and is not notarized. After moving `Desktop.app` to Applications, Gatekeeper may require `xattr -dr com.apple.quarantine /Applications/Desktop.app` or a first-launch approval through Finder.
 - **Linux:** requires a graphical X11 or Wayland session and runtime libraries for GTK 3, D-Bus, fontconfig, ALSA, udev, xkbcommon, and xkbcommon-x11. The tarball contains a per-user install guide.
 - **Windows installer (MSI):** installs the app under Program Files and creates a Start Menu shortcut. It supports Windows Installer major upgrades and normal uninstall.
 - **Windows portable (ZIP):** extract the archive anywhere and run `desktop.exe`; it does not install shortcuts or register an uninstaller.

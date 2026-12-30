@@ -31,7 +31,7 @@ fn main() {
         .arg("-I")
         .arg(&assets)
         .arg("-i")
-        .arg(assets.join("graft.rc"))
+        .arg(assets.join("desktop.rc"))
         .arg("-O")
         .arg("coff")
         .arg("-o")

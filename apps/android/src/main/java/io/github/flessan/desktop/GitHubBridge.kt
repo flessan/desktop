@@ -21,12 +21,18 @@ interface GitHubApi {
             require(uri.userInfo == null && uri.query == null && uri.fragment == null) {
                 "Server URL cannot contain credentials, query, or fragment"
             }
-            return if (uri.host.equals("github.com", ignoreCase = true)) {
-                GITHUB_COM_API
-            } else if (uri.path.endsWith("/api/v3")) {
-                value
-            } else {
-                "$value/api/v3"
+            val host = uri.host.lowercase()
+            val path = uri.path.orEmpty().trimEnd('/')
+
+            return when (host) {
+                "github.com" -> GITHUB_COM_API
+                "api.github.com" -> {
+                    require(path.isEmpty() || path == "/api/v3") {
+                        "GitHub.com API URL cannot contain a custom path"
+                    }
+                    GITHUB_COM_API
+                }
+                else -> if (path.endsWith("/api/v3")) value else "$value/api/v3"
             }
         }
     }

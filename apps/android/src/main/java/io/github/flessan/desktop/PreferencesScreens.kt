@@ -2,6 +2,7 @@ package io.github.flessan.desktop
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Arrangement
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -64,18 +66,32 @@ fun PreferencesScreen(
 
         if (matches("appearance", "theme", "color", "density", "text", "motion", "contrast")) {
             SectionTitle("Appearance")
-            if (matches("theme")) {
-                SettingsRow("Theme", "System follows the Android setting") {
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            if (matches("theme", "system", "light", "dark")) {
+                SettingsRow("Theme", "Choose System, Light, or Dark. The selection applies immediately.") {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         ThemeMode.entries.forEach { mode ->
-                            TextAction(mode.name.lowercase().replaceFirstChar { it.uppercase() }, {
-                                viewModel.updatePreferences { it.copy(themeMode = mode) }
-                            })
+                            val label = when (mode) {
+                                ThemeMode.SYSTEM -> "System"
+                                ThemeMode.LIGHT -> "Light"
+                                ThemeMode.DARK -> "Dark"
+                            }
+                            FilterChip(
+                                selected = preferences.themeMode == mode,
+                                onClick = { viewModel.updatePreferences { it.copy(themeMode = mode) } },
+                                label = { Text(label) },
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("theme-mode-${mode.name.lowercase()}"),
+                            )
                         }
                     }
                 }
             }
-            if (matches("dynamic color")) SettingsRow("Dynamic color", "Android 12 and newer") {
+            if (matches("dynamic color")) SettingsRow(
+                "Dynamic color",
+                "Use Android wallpaper colors for surfaces while keeping your selected accent.",
+            ) {
                 Switch(checked = preferences.dynamicColor, onCheckedChange = { newValue -> viewModel.updatePreferences { value -> value.copy(dynamicColor = newValue) } })
             }
             if (matches("accent", "color")) {

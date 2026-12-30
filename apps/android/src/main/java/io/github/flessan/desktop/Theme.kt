@@ -37,8 +37,16 @@ fun FlessanTheme(preferences: AppPreferences, content: @Composable () -> Unit) {
     }
     val accent = accents[preferences.accentColor] ?: accents.getValue("BLUE")
     val colorScheme = when {
-        preferences.dynamicColor && Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(context)
-        preferences.dynamicColor && Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(context)
+        preferences.dynamicColor && Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(context).copy(
+            primary = if (preferences.highContrast) Color.White else accent,
+            onPrimary = if (preferences.highContrast) Color.Black else Color.White,
+            secondary = if (preferences.highContrast) Color.White else accent.copy(alpha = 0.75f),
+        )
+        preferences.dynamicColor && Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(context).copy(
+            primary = if (preferences.highContrast) Color.Black else accent,
+            onPrimary = Color.White,
+            secondary = if (preferences.highContrast) Color.Black else accent.copy(alpha = 0.75f),
+        )
         dark -> darkColorScheme(
             primary = if (preferences.highContrast) Color.White else accent,
             onPrimary = if (preferences.highContrast) Color.Black else Color.White,

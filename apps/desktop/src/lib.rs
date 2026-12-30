@@ -131,7 +131,7 @@ fn poll(s: &mut AppState, t: f64, tx: &mut Tx) -> bool {
 }
 
 /// An app command, reachable from the app menu where supported and its keyboard shortcut on every
-/// platform. Both go through [run_command], so a shortcut and its menu item always agree.
+/// platform. Both go through [`run_command`], so a shortcut and its menu item always agree.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum AppCommand {
     About,
@@ -160,7 +160,7 @@ enum AppCommand {
     KeyboardShortcuts,
 }
 
-/// The command a Ctrl chord names, as Rune delivers it: Key::Command with the key's lowercase
+/// The command a Ctrl chord names, as Rune delivers it: `Key::Command` with the key's lowercase
 /// character.
 fn chord_command(c: char, shift: bool) -> Option<AppCommand> {
     use AppCommand::*;
@@ -364,7 +364,7 @@ fn command_item(
 }
 
 /// Application menu commands. Platforms without native menu support keep the same commands
-/// reachable through on_key; headless runs can still fire them by id.
+/// reachable through `on_key`; headless runs can still fire them by id.
 fn with_menus(app: App<AppState>) -> App<AppState> {
     let items = [
         MenuItem::about("About flessan/desktop", |s, _| {

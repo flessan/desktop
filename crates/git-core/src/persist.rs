@@ -74,114 +74,6 @@ pub fn detect_external_editors() -> Vec<ExternalEditor> {
     detect_editors()
 }
 
-#[cfg(target_os = "macos")]
-fn detect_editors() -> Vec<ExternalEditor> {
-    struct Candidate {
-        id: &'static str,
-        name: &'static str,
-        command: &'static str,
-        app: Option<&'static str>,
-        bundle_id: Option<&'static str>,
-    }
-
-    const CANDIDATES: &[Candidate] = &[
-        Candidate {
-            id: "cursor",
-            name: "Cursor",
-            command: "cursor",
-            app: Some("Cursor"),
-            bundle_id: Some("com.todesktop.230313mzl4w4u92"),
-        },
-        Candidate {
-            id: "vscode",
-            name: "Visual Studio Code",
-            command: "code",
-            app: Some("Visual Studio Code"),
-            bundle_id: Some("com.microsoft.VSCode"),
-        },
-        Candidate {
-            id: "zed",
-            name: "Zed",
-            command: "zed",
-            app: Some("Zed"),
-            bundle_id: Some("dev.zed.Zed"),
-        },
-        Candidate {
-            id: "xcode",
-            name: "Xcode",
-            command: "xed",
-            app: Some("Xcode"),
-            bundle_id: Some("com.apple.dt.Xcode"),
-        },
-        Candidate {
-            id: "sublime-text",
-            name: "Sublime Text",
-            command: "subl",
-            app: Some("Sublime Text"),
-            bundle_id: Some("com.sublimetext.4"),
-        },
-        Candidate {
-            id: "nova",
-            name: "Nova",
-            command: "nova",
-            app: Some("Nova"),
-            bundle_id: Some("com.panic.Nova"),
-        },
-        Candidate {
-            id: "windsurf",
-            name: "Windsurf",
-            command: "windsurf",
-            app: Some("Windsurf"),
-            bundle_id: Some("com.exafunction.windsurf"),
-        },
-        Candidate {
-            id: "intellij-idea",
-            name: "IntelliJ IDEA",
-            command: "idea",
-            app: Some("IntelliJ IDEA"),
-            bundle_id: Some("com.jetbrains.intellij"),
-        },
-        Candidate {
-            id: "webstorm",
-            name: "WebStorm",
-            command: "webstorm",
-            app: Some("WebStorm"),
-            bundle_id: Some("com.jetbrains.WebStorm"),
-        },
-        Candidate {
-            id: "neovim",
-            name: "Neovim",
-            command: "nvim",
-            app: None,
-            bundle_id: None,
-        },
-    ];
-
-    let mut editors: Vec<ExternalEditor> = CANDIDATES
-        .iter()
-        .filter(|candidate| {
-            candidate.app.is_some_and(app_bundle_exists) || binary_on_path(candidate.command)
-        })
-        .map(|candidate| ExternalEditor {
-            id: candidate.id.to_string(),
-            name: candidate.name.to_string(),
-            command: candidate.command.to_string(),
-            bundle_id: candidate.bundle_id.map(str::to_string),
-        })
-        .collect();
-
-    if editors.is_empty() {
-        editors.push(ExternalEditor {
-            id: "system".to_string(),
-            name: "System Default".to_string(),
-            command: "open".to_string(),
-            bundle_id: None,
-        });
-    }
-
-    editors
-}
-
 #[cfg(target_os = "windows")]
 fn detect_editors() -> Vec<ExternalEditor> {
     struct Candidate {
@@ -271,7 +163,7 @@ fn detect_editors() -> Vec<ExternalEditor> {
     editors
 }
 
-#[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+#[cfg(not(target_os = "windows"))]
 fn detect_editors() -> Vec<ExternalEditor> {
     struct Candidate {
         id: &'static str,
@@ -382,73 +274,6 @@ pub fn detect_external_shells() -> Vec<ExternalShell> {
     detect_shells()
 }
 
-#[cfg(target_os = "macos")]
-fn detect_shells() -> Vec<ExternalShell> {
-    struct Candidate {
-        id: &'static str,
-        name: &'static str,
-        command: &'static str,
-        app: &'static str,
-    }
-
-    const CANDIDATES: &[Candidate] = &[
-        Candidate {
-            id: "ghostty",
-            name: "Ghostty",
-            command: "ghostty",
-            app: "Ghostty",
-        },
-        Candidate {
-            id: "warp",
-            name: "Warp",
-            command: "warp",
-            app: "Warp",
-        },
-        Candidate {
-            id: "iterm",
-            name: "iTerm",
-            command: "open",
-            app: "iTerm",
-        },
-        Candidate {
-            id: "wezterm",
-            name: "WezTerm",
-            command: "wezterm",
-            app: "WezTerm",
-        },
-        Candidate {
-            id: "kitty",
-            name: "kitty",
-            command: "kitty",
-            app: "kitty",
-        },
-        Candidate {
-            id: "alacritty",
-            name: "Alacritty",
-            command: "alacritty",
-            app: "Alacritty",
-        },
-    ];
-
-    let mut shells: Vec<ExternalShell> = CANDIDATES
-        .iter()
-        .filter(|candidate| app_bundle_exists(candidate.app))
-        .map(|candidate| ExternalShell {
-            id: candidate.id.to_string(),
-            name: candidate.name.to_string(),
-            command: candidate.command.to_string(),
-        })
-        .collect();
-
-    shells.push(ExternalShell {
-        id: "terminal".to_string(),
-        name: "Terminal".to_string(),
-        command: "open".to_string(),
-    });
-
-    shells
-}
-
 #[cfg(target_os = "windows")]
 fn detect_shells() -> Vec<ExternalShell> {
     struct Candidate {
@@ -522,7 +347,7 @@ fn detect_shells() -> Vec<ExternalShell> {
     shells
 }
 
-#[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+#[cfg(not(target_os = "windows"))]
 fn detect_shells() -> Vec<ExternalShell> {
     struct Candidate {
         id: &'static str,
@@ -594,17 +419,6 @@ fn detect_shells() -> Vec<ExternalShell> {
         .collect()
 }
 
-#[cfg(target_os = "macos")]
-fn app_bundle_exists(app: &str) -> bool {
-    let mut roots = vec![PathBuf::from("/Applications")];
-    if let Some(home) = dirs::home_dir() {
-        roots.push(home.join("Applications"));
-    }
-
-    roots
-        .iter()
-        .any(|root| root.join(format!("{app}.app")).exists())
-}
 
 fn binary_on_path(name: &str) -> bool {
     let Some(path) = std::env::var_os("PATH") else {
@@ -623,7 +437,7 @@ fn installed_binary(installs: &[(&str, &str)]) -> Option<String> {
     })
 }
 
-#[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+#[cfg(not(target_os = "windows"))]
 fn linux_command(name: &str) -> Option<String> {
     if binary_on_path(name) {
         return Some(name.to_string());
@@ -646,18 +460,6 @@ fn linux_command(name: &str) -> Option<String> {
 
 /// Launch a file or directory in the chosen external editor.
 pub fn open_in_editor(editor: &ExternalEditor, target: &Path) -> Result<()> {
-    #[cfg(target_os = "macos")]
-    {
-        if editor.bundle_id.is_some() || editor.name.ends_with(".app") {
-            Command::new("open")
-                .arg("-a")
-                .arg(&editor.name)
-                .arg(target)
-                .spawn()?;
-            return Ok(());
-        }
-    }
-
     #[cfg(target_os = "windows")]
     {
         let command = editor.command.to_ascii_lowercase();
@@ -677,22 +479,12 @@ pub fn open_in_editor(editor: &ExternalEditor, target: &Path) -> Result<()> {
 
 /// Open a terminal window at `repo_path` in the chosen external shell.
 pub fn open_in_shell(shell: &ExternalShell, repo_path: &Path) -> Result<()> {
-    #[cfg(target_os = "macos")]
-    {
-        Command::new("open")
-            .arg("-a")
-            .arg(&shell.name)
-            .arg(repo_path)
-            .spawn()?;
-        Ok(())
-    }
-
     #[cfg(target_os = "windows")]
     {
         open_in_shell_windows(shell, repo_path)
     }
 
-    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    #[cfg(not(target_os = "windows"))]
     {
         open_in_shell_linux(shell, repo_path)
     }
@@ -747,7 +539,7 @@ fn open_in_shell_windows(shell: &ExternalShell, repo_path: &Path) -> Result<()> 
     Ok(())
 }
 
-#[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+#[cfg(not(target_os = "windows"))]
 fn open_in_shell_linux(shell: &ExternalShell, repo_path: &Path) -> Result<()> {
     let command = Path::new(&shell.command)
         .file_name()
@@ -779,16 +571,6 @@ fn open_in_shell_linux(shell: &ExternalShell, repo_path: &Path) -> Result<()> {
 
 /// Reveal a file or directory in Finder / Explorer / file manager.
 pub fn reveal_in_file_manager(target: &Path) -> Result<()> {
-    #[cfg(target_os = "macos")]
-    {
-        let mut command = Command::new("open");
-        if !target.is_dir() {
-            command.arg("-R");
-        }
-        command.arg(target).spawn()?;
-        Ok(())
-    }
-
     #[cfg(target_os = "windows")]
     {
         let mut command = Command::new("explorer.exe");
@@ -801,7 +583,7 @@ pub fn reveal_in_file_manager(target: &Path) -> Result<()> {
         Ok(())
     }
 
-    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    #[cfg(not(target_os = "windows"))]
     {
         let dir = if target.is_dir() {
             target

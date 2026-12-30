@@ -1,7 +1,7 @@
 //! Exact 50px GitHub Desktop top toolbar:
 //! Current Repository | Worktree (when present) | Current Branch + PR/CI | Fetch/Pull/Push/Publish,
 //! plus the app's quick actions. The window's own controls live in the 28px titlebar strip above
-//! it (macOS traffic lights, Rune's Windows caption buttons) or in the native frame (Linux), so
+//! it (Rune's Windows caption buttons) or in the native frame (Linux), so
 //! the toolbar starts flush at the window's left edge.
 
 use git_core::CheckStatus;
@@ -614,7 +614,7 @@ fn repository_menu(s: &AppState, x: f32, y: f32) -> Option<ContextMenuState> {
             ContextMenuAction::OpenRepoInShell(id.clone()),
         ),
         menu_item(
-            "Show in Finder",
+            "Show in File Manager",
             !missing,
             false,
             ContextMenuAction::RevealRepo(id.clone()),

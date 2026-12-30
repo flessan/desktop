@@ -161,7 +161,7 @@ pub fn no_changes_view(s: &AppState, t: &GitTheme) -> El {
         title: "Open the repository in your external editor".into(),
         description: Some("Select your editor in Preferences.".into()),
         menu: "Repository menu or",
-        shortcut: Some(if mac { "⇧⌘A" } else { "Ctrl+Shift+A" }),
+        shortcut: Some("Ctrl+Shift+A"),
         button: editor
             .map(|name| format!("Open in {name}"))
             .unwrap_or_else(|| "Open in Editor".into()),
@@ -221,7 +221,7 @@ pub fn no_changes_view(s: &AppState, t: &GitTheme) -> El {
             title: "Open the repository page on GitHub in your browser".into(),
             description: None,
             menu: "Repository menu or",
-            shortcut: Some(if mac { "⇧⌘G" } else { "Ctrl+Shift+G" }),
+            shortcut: Some("Ctrl+Shift+G"),
             button: "View on GitHub".into(),
             primary: false,
             action: Box::new(|s: &mut AppState| {

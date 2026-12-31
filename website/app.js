@@ -133,8 +133,7 @@
     { name: "Linux x86_64", detail: "TAR.GZ package", label: "Linux", pattern: /linux-x86_64\.tar\.gz$/i },
     { name: "Linux ARM64", detail: "TAR.GZ package", label: "Linux ARM", pattern: /linux-arm64\.tar\.gz$/i },
     { name: "Android ARM64", detail: "APK · Most Android phones", label: "Android · Preview", pattern: /android-arm64-v8a\.apk$/i, android: true },
-    { name: "Android x86_64", detail: "APK · Emulator builds", label: "Android · Preview", pattern: /android-x86_64\.apk$/i, android: true },
-    { name: "macOS Apple silicon", detail: "ZIP package", label: "macOS", pattern: /macos-arm64\.zip$/i }
+    { name: "Android x86_64", detail: "APK · Emulator builds", label: "Android · Preview", pattern: /android-x86_64\.apk$/i, android: true }
   ];
 
   function createDownloadCard(platform, asset) {
@@ -176,17 +175,14 @@
         grid.replaceChildren();
         platforms.forEach((platform) => {
           const asset = assets.find((item) => platform.pattern.test(item.name));
-          if (!asset && platform.name.startsWith("macOS")) return;
           grid.append(createDownloadCard(platform, asset));
         });
       }
       if (downloadNote) {
-        const macIncluded = assets.some((item) => /macos-arm64\.zip$/i.test(item.name));
         const androidIncluded = assets.some((item) => /android-arm64-v8a\.apk$/i.test(item.name));
-        downloadNote.textContent = [
-          androidIncluded ? "Android APKs are experimental preview builds, not Play Store releases." : "No Android APK is attached to the latest release.",
-          macIncluded ? "macOS is included in this release." : "macOS is not included in the latest release."
-        ].join(" ");
+        downloadNote.textContent = androidIncluded
+          ? "Android APKs are experimental preview builds, not Play Store releases."
+          : "No Android APK is attached to the latest release.";
       }
     } catch (error) {
       if (latestVersion) latestVersion.textContent = "GITHUB RELEASES";
@@ -194,7 +190,7 @@
       if (releaseDate) releaseDate.textContent = "Open GitHub Releases for current files";
       if (grid) {
         grid.replaceChildren();
-        platforms.filter((platform) => !platform.name.startsWith("macOS")).forEach((platform) => grid.append(createDownloadCard(platform, null)));
+        platforms.forEach((platform) => grid.append(createDownloadCard(platform, null)));
       }
       if (downloadNote) downloadNote.textContent = "The release service could not be reached. Platform links open GitHub Releases, where available assets are listed.";
       console.warn("Unable to load the latest flessan/desktop release.", error);

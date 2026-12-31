@@ -6,15 +6,9 @@ use std::collections::BTreeSet;
 /// Copy text to the system clipboard. On Android the clipboard goes through
 /// Rune's native clipboard integration instead, so this helper is a no-op there.
 pub fn copy_to_clipboard(text: &str) {
-    #[cfg(target_os = "macos")]
-    let cmd = ("pbcopy", &[][..]);
     #[cfg(target_os = "windows")]
     let cmd = ("clip.exe", &[][..]);
-    #[cfg(all(
-        not(target_os = "macos"),
-        not(target_os = "windows"),
-        not(target_os = "android")
-    ))]
+    #[cfg(target_os = "linux")]
     let cmd = ("wl-copy", &[][..]);
 
     #[cfg(not(target_os = "android"))]
@@ -36,7 +30,7 @@ pub fn copy_to_clipboard(text: &str) {
         };
 
         if !spawn_copy(cmd.0, cmd.1) {
-            #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+            #[cfg(target_os = "linux")]
             {
                 if !spawn_copy("xclip", &["-selection", "clipboard"]) {
                     _ = spawn_copy("xsel", &["--clipboard", "--input"]);
@@ -55,17 +49,11 @@ pub fn copy_to_clipboard(text: &str) {
 /// Open a URL in the system browser. On Android Rune routes link opens through
 /// an `Intent.ACTION_VIEW`; spawning a process is not possible, so this is a no-op.
 pub fn open_external_url(url: &str) {
-    #[cfg(target_os = "macos")]
-    let res = std::process::Command::new("open").arg(url).spawn();
     #[cfg(target_os = "windows")]
     let res = std::process::Command::new("cmd")
         .args(["/C", "start", "", url])
         .spawn();
-    #[cfg(all(
-        not(target_os = "macos"),
-        not(target_os = "windows"),
-        not(target_os = "android")
-    ))]
+    #[cfg(target_os = "linux")]
     let res = std::process::Command::new("xdg-open").arg(url).spawn();
 
     #[cfg(not(target_os = "android"))]
@@ -2083,7 +2071,7 @@ impl AppState {
                 checks: vec![
                     CheckRun {
                         id: 1,
-                        name: "cargo clippy & test (macos-arm64)".into(),
+                        name: "cargo clippy & test (linux-x86_64)".into(),
                         app_name: "GitHub Actions".into(),
                         status: CheckStatus::Success,
                         conclusion: Some("success".into()),

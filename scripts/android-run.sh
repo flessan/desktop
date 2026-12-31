@@ -57,8 +57,7 @@ fi
 HOST_OS="$(uname -s)"
 case "$HOST_OS" in
   Linux) PREBUILT="linux-x86_64" ;;
-  Darwin) PREBUILT="darwin-x86_64" ;;
-  *) echo "unsupported host OS for scripts/android-run.sh: $HOST_OS" >&2; exit 1 ;;
+  *) echo "unsupported host OS for scripts/android-run.sh: $HOST_OS (only Linux is supported)" >&2; exit 1 ;;
 esac
 NDK_BIN="$NDK/toolchains/llvm/prebuilt/$PREBUILT/bin"
 CC_PATH="$(find "$NDK_BIN" -maxdepth 1 -type f -name "$TARGET*-clang" | sort -V | tail -n 1)"

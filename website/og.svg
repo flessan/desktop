@@ -1,24 +1,31 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-<rect width="1200" height="630" fill="#f3f5f7"/>
-<rect x="64" y="58" width="54" height="54" rx="13" fill="#202733"/>
-<path d="M81 70v30m0-22h20m-20 16h20m0-16v6m0 7v6" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>
-<circle cx="81" cy="70" r="3.5" fill="#f3cc62"/><circle cx="101" cy="86" r="3.5" fill="#6c91e9"/><circle cx="81" cy="100" r="3.5" fill="#65b98b"/>
-<text x="135" y="96" fill="#202733" font-family="Inter,Arial,sans-serif" font-size="27" font-weight="700">flessan<tspan fill="#356ae6">/</tspan>desktop</text>
-<text x="64" y="212" fill="#202733" font-family="Inter,Arial,sans-serif" font-size="60" font-weight="750">One Git workspace.</text>
-<text x="64" y="280" fill="#356ae6" font-family="Inter,Arial,sans-serif" font-size="60" font-weight="750">Every screen.</text>
-<text x="68" y="328" fill="#697586" font-family="Inter,Arial,sans-serif" font-size="21">Native desktop and Android interfaces.</text>
-<rect x="64" y="378" width="1072" height="185" rx="13" fill="#171b1f" stroke="#30363d"/>
-<rect x="64" y="378" width="1072" height="30" rx="13" fill="#1c2126"/>
-<path d="M64 396v12h1072v-12" fill="#1c2126"/>
-<circle cx="84" cy="393" r="4" fill="#d97778"/><circle cx="98" cy="393" r="4" fill="#d4b15b"/><circle cx="112" cy="393" r="4" fill="#55a77c"/>
-<rect x="64" y="408" width="300" height="155" fill="#191d21"/>
-<rect x="78" y="425" width="268" height="25" rx="5" fill="#263d68"/>
-<rect x="86" y="432" width="12" height="12" rx="3" fill="#563a32"/><rect x="106" y="435" width="110" height="5" rx="2" fill="#e5e8ec"/>
-<rect x="86" y="464" width="12" height="12" rx="3" fill="#344e79"/><rect x="106" y="467" width="130" height="5" rx="2" fill="#8792a0"/>
-<rect x="86" y="494" width="12" height="12" rx="3" fill="#344e79"/><rect x="106" y="497" width="95" height="5" rx="2" fill="#8792a0"/>
-<rect x="390" y="428" width="670" height="9" rx="3" fill="#697586"/>
-<rect x="390" y="455" width="650" height="17" rx="3" fill="#45282d"/>
-<rect x="390" y="476" width="700" height="17" rx="3" fill="#193b2b"/>
-<rect x="390" y="507" width="550" height="8" rx="3" fill="#697586"/>
-<text x="64" y="602" fill="#8390a0" font-family="Inter,Arial,sans-serif" font-size="15">flessan.github.io/desktop</text>
+  <rect width="1200" height="630" fill="#ffffff"/>
+  <rect x="64" y="52" width="36" height="36" fill="#000000">
+    <path transform="translate(6 6)" d="M82 62.5c-4.97 0-9 4.03-9 9 0 3.94 2.55 7.27 6.09 8.47.45.08.61-.2.61-.43 0-.21-.01-.77-.01-1.52-2.47.54-2.99-1.2-2.99-1.2-.4-.99-.97-1.24-.97-1.24-.8-.55.06-.54.06-.54.9.06 1.36.92 1.36.92.79 1.36 2.07.97 2.57.74.08-.58.31-.97.56-1.19-2.12-.24-4.34-1-4.34-4.71 0-.97.35-1.77.92-2.4-.1-.23-.4-1.13.08-2.36 0 0 .75-.24 2.45.91.71-.2 1.47-.3 2.22-.3s1.51.1 2.22.3c1.7-1.15 2.45-.91 2.45-.91.48 1.23.18 2.13.08 2.36.57.63.92 1.43.92 2.4 0 3.72-2.23 4.47-4.36 4.7.33.28.63.82.63 1.65 0 1.19-.01 2.15-.01 2.45 0 .24.16.52.62.43A9.02 9.02 0 0 0 91 61.5c0-4.97-4.03-9-9-9" fill="#ffffff"/>
+  </rect>
+  <text x="112" y="78" font-family="Mona Sans, Arial, Helvetica, sans-serif" font-size="24" font-weight="700" fill="#000000">GitHub Desktop</text>
+  <text x="64" y="232" font-family="Mona Sans, Arial, Helvetica, sans-serif" font-size="64" font-weight="700" letter-spacing="-1.5" fill="#000000">Experience Git</text>
+  <text x="64" y="306" font-family="Mona Sans, Arial, Helvetica, sans-serif" font-size="64" font-weight="700" letter-spacing="-1.5" fill="#000000">without the struggle</text>
+  <text x="66" y="356" font-family="Mona Sans, Arial, Helvetica, sans-serif" font-size="22" fill="#57606a">Review changes, compare diffs, and commit — without the command line.</text>
+  <rect x="64" y="398" width="288" height="56" rx="6" fill="#08872b"/>
+  <text x="208" y="433" text-anchor="middle" font-family="Mona Sans, Arial, Helvetica, sans-serif" font-size="20" font-weight="700" fill="#ffffff">Download for Windows</text>
+  <text x="64" y="520" font-family="Mona Sans, Arial, Helvetica, sans-serif" font-size="16" fill="#57606a">Free and open source · Windows 10 and later</text>
+  <g>
+    <rect x="760" y="150" width="376" height="330" rx="8" fill="#ffffff" stroke="#D2D9D4"/>
+    <rect x="760" y="150" width="376" height="30" rx="8" fill="#f6f8fa"/>
+    <path d="M760 168v12h376v-12" fill="#f6f8fa"/>
+    <circle cx="782" cy="165" r="5" fill="#ff5f57"/>
+    <circle cx="800" cy="165" r="5" fill="#febc2e"/>
+    <circle cx="818" cy="165" r="5" fill="#28c840"/>
+    <rect x="780" y="200" width="150" height="14" rx="4" fill="#0969da"/>
+    <rect x="780" y="226" width="200" height="8" rx="3" fill="#d2d9d4"/>
+    <rect x="780" y="258" width="90" height="8" rx="3" fill="#116329"/>
+    <rect x="780" y="276" width="120" height="8" rx="3" fill="#82071e"/>
+    <rect x="780" y="304" width="160" height="8" rx="3" fill="#116329"/>
+    <rect x="780" y="332" width="110" height="8" rx="3" fill="#82071e"/>
+    <rect x="780" y="372" width="160" height="34" rx="6" fill="#08872b"/>
+    <text x="860" y="394" text-anchor="middle" font-family="Mona Sans, Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#ffffff">Commit to main</text>
+    <rect x="780" y="424" width="336" height="20" rx="4" fill="#f6f8fa"/>
+  </g>
+  <text x="64" y="586" font-family="Mona Sans, Arial, Helvetica, sans-serif" font-size="14" fill="#57606a">An independent open-source project inspired by GitHub Desktop.</text>
 </svg>

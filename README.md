@@ -3,13 +3,15 @@
 [![CI](https://github.com/flessan/desktop/actions/workflows/ci.yml/badge.svg)](https://github.com/flessan/desktop/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/flessan/desktop?display_name=tag)](https://github.com/flessan/desktop/releases/latest)
 
-flessan/desktop is an experimental native Git client inspired by GitHub Desktop™. It is built in Rust with [Rune](https://github.com/anomalyco/rune), and targets Windows, Linux, and Android.
+flessan/desktop is an experimental native Git client inspired by [GitHub Desktop™](https://desktop.github.com). It is built in Rust with [Rune](https://github.com/anomalyco/rune), and targets Windows, Linux, and Android.
 
-This is an independent project and is not affiliated with or endorsed by GitHub™. This repository maintains the flessan/desktop application, packaging, and release pipeline.
+This is an independent project and is not affiliated with or endorsed by [GitHub™](https://github.com). This repository maintains the flessan/desktop application, packaging, and release pipeline.
 
 <img width="1055" alt="image" src="https://github.com/user-attachments/assets/e13080e7-49c3-4ba0-9cb5-1867562e1e52" />
 
-We're all know that GitHub Desktop™ is Electron, and it's so "Bloated" becuz it'z Electron, becuz i sucks at git command and the convenience that GitHub Desktop™ provides as well, so then i googled "GitHub Desktop on Rust" and then i found Graft by organization named Anomalyco (that made opencode and blood programming language as well) but then i realize something, Graft is Experimental project by Deepseek, some vibe coded apps, and not "well" maintained, so take the whell and boom, flessan/desktop exist. anyways this is MIT, you can modify, try, use, claim, etc. it's all yours, contributions are welcome. :]
+We're all know that GitHub Desktop™ is [Electron](https://electronjs.org/), and it's so "[Bloated](https://en.wikipedia.org/wiki/Software_bloat)" becuz it'z Electron, becuz i sucks at [git](https://git-scm.com/) command and i want the convenience that GitHub Desktop™ provides as well, so then i googled "GitHub Desktop on Rust" and then i found [Graft](https://github.com/anomalyco/graft) by organization named [Anomalyco](https://github.com/anomalyco/) (that made [OpenCode](https://opencode.ai/) and [blood programming language](https://blood-lang.org/) as well) but then i realize something, Graft is Experimental project by Agent Swarm (DeepSeek v4.1), a vibe coded app, and not "well" maintained, so take the whell and boom, flessan/desktop exist. anyways this is MIT, you can modify, try, use, claim, etc. it's all yours, contributions are welcome. :]
+
+<img width="1052" alt="image" src="https://github.com/user-attachments/assets/2905c5b5-4c8c-40d8-a283-d251e279bacf" />
 
 ## Features
 

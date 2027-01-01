@@ -13,8 +13,8 @@ use rune::{
 
 use crate::icons;
 use crate::state::{
-    AppState, Banner, BgCommand, CloneTab, ContextMenuItem, Dialog, MergeDialogMode,
-    RepoSettingsTab, SettingsTab,
+    AppState, Banner, BgCommand, CloneTab, ContextMenuAction, ContextMenuItem, Dialog,
+    MergeDialogMode, RepoSettingsTab, SettingsTab,
 };
 use crate::theme::{
     self, CONTROL_HEIGHT, FONT_LG, FONT_MD, FONT_MONO_SM, FONT_SM, FONT_SM_NUM, FONT_SM_SEMIBOLD,
@@ -3014,12 +3014,14 @@ fn repository_settings(s: &AppState, t: &GitTheme, tab: RepoSettingsTab) -> El {
             RepoSettingsTab::IgnoredFiles => "repo-settings-ignored",
             RepoSettingsTab::GitConfig => "repo-settings-git-config",
             RepoSettingsTab::ForkBehavior => "repo-settings-fork",
+            RepoSettingsTab::GitLfs => "repo-settings-lfs",
         };
         let glyph = match target {
             RepoSettingsTab::Remote => &icons::LINK_EXTERNAL,
             RepoSettingsTab::IgnoredFiles => &icons::FILE,
             RepoSettingsTab::GitConfig => &icons::GIT_COMMIT,
             RepoSettingsTab::ForkBehavior => &icons::REPO_FORKED,
+            RepoSettingsTab::GitLfs => &icons::ARCHIVE,
         };
         nav_item(
             t,
@@ -3154,6 +3156,81 @@ fn repository_settings(s: &AppState, t: &GitTheme, tab: RepoSettingsTab) -> El {
             }
             column
         }
+        RepoSettingsTab::GitLfs => {
+            let patterns = s.lfs_patterns.clone();
+            let mut column = col().w_full().gap(12.0).child(
+                text("Git Large File Storage (LFS)")
+                    .font(FONT_UI_SEMIBOLD)
+                    .color(t.text),
+            );
+            if s.uses_lfs {
+                column = column.child(hint_text(
+                    t,
+                    "Git LFS is active in this repository. Large files are replaced with pointer files.",
+                ));
+            } else {
+                column = column.child(hint_text(
+                    t,
+                    "Git LFS is not configured. Install the hooks, then track patterns for large files.",
+                ));
+            }
+            column = column.child(
+                theme::secondary_button(
+                    t,
+                    "repo-settings-lfs-install",
+                    "Install Git LFS hooks",
+                    true,
+                    |s: &mut AppState, _| {
+                        s.execute_context_action(ContextMenuAction::InstallGitLfs);
+                    },
+                )
+                .w_fit(),
+            );
+            column = column.child(
+                text("Tracked patterns (.gitattributes)")
+                    .font(FONT_UI_SEMIBOLD)
+                    .color(t.text),
+            );
+            if patterns.is_empty() {
+                column = column.child(hint_text(t, "No Git LFS patterns configured yet."));
+            } else {
+                for pattern in patterns {
+                    column = column.child(
+                        row()
+                            .w_full()
+                            .gap(6.0)
+                            .child(icon(&icons::CHECK, 12.0).color(t.success))
+                            .child(text(pattern).font(FONT_MONO_SM).color(t.text)),
+                    );
+                }
+            }
+            column
+                .child(theme::input_box(
+                    t,
+                    "repo-settings-lfs-pattern",
+                    &s.lfs_pattern_input,
+                    "*.psd",
+                    |s: &mut AppState| &mut s.lfs_pattern_input,
+                ))
+                .child(
+                    theme::secondary_button(
+                        t,
+                        "repo-settings-lfs-track",
+                        "Track pattern",
+                        true,
+                        |s: &mut AppState, _| {
+                            let pattern = s.lfs_pattern_input.text.trim().to_string();
+                            if !pattern.is_empty() {
+                                s.execute_context_action(ContextMenuAction::TrackWithGitLfs(
+                                    pattern,
+                                ));
+                                s.lfs_pattern_input.clear();
+                            }
+                        },
+                    )
+                    .w_fit(),
+                )
+        }
     };
 
     let fallback_remote = remote_url;
@@ -3178,7 +3255,8 @@ fn repository_settings(s: &AppState, t: &GitTheme, tab: RepoSettingsTab) -> El {
                                 .child(nav(RepoSettingsTab::Remote, "Remote"))
                                 .child(nav(RepoSettingsTab::IgnoredFiles, "Ignored Files"))
                                 .child(nav(RepoSettingsTab::GitConfig, "Git Config"))
-                                .child(nav(RepoSettingsTab::ForkBehavior, "Fork Behavior")),
+                                .child(nav(RepoSettingsTab::ForkBehavior, "Fork Behavior"))
+                                .child(nav(RepoSettingsTab::GitLfs, "Git LFS")),
                         )
                         .child(
                             col()

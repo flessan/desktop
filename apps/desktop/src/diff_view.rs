@@ -15,14 +15,15 @@ use git_core::{
     FileStatusKind, ImageBlob, ImageDiffMode, StashEntry,
 };
 use rune::{
-    Color, Cursor, Drag, El, GrowthSpec, Icon, Phase, Pixels, PointerPress, ScrollSpec, Span,
-    SurfaceFit, Transition, Tx, col, el, icon, row, text,
+    Color, Cursor, Drag, El, GrowthSpec, Icon, Key, KeyEvent, Phase, Pixels, PointerPress,
+    ScrollSpec, Span, SurfaceFit, Transition, Tx, col, el, icon, row, text,
 };
 use rune_kit::syntax::SyntaxTheme;
 
 use crate::icons;
 use crate::state::{
     AppState, BgCommand, ContextMenuAction, ContextMenuItem, ContextMenuState, Dialog, DragState,
+    SidebarTab,
 };
 use crate::theme::{
     self, DIFF_LINE_HEIGHT, FILE_ROW_HEIGHT, FONT_DIFF, FONT_DIFF_NUM, FONT_MD, FONT_SM,
@@ -93,6 +94,13 @@ pub fn render_file_diff(
         .or_else(|| file.map(|f| f.deletions))
         .unwrap_or(0);
     let source = diff_source(s, interactive);
+    let query = s.diff_search.text.trim().to_string();
+    let search = (s.diff_search_open && !query.is_empty() && diff.is_some())
+        .then(|| diff_search_for(s, diff.unwrap(), &query))
+        .map(Rc::new);
+    let search_for_bar = search
+        .clone()
+        .unwrap_or_else(|| Rc::new(DiffSearch::empty()));
 
     let mut pane = col()
         .key(format!("file-diff-{path}"))
@@ -107,8 +115,11 @@ pub fn render_file_diff(
             status,
             additions,
             deletions,
-        ))
-        .child(diff_body(s, t, diff, interactive, source));
+        ));
+    if s.diff_search_open {
+        pane = pane.child(diff_search_bar(s, t, &search_for_bar));
+    }
+    pane = pane.child(diff_body(s, t, diff, interactive, source, search));
 
     if s.diff_options_open {
         pane = pane.child(diff_options_popover(s, t, source));
@@ -132,6 +143,186 @@ fn diff_source(s: &AppState, interactive: bool) -> DiffSource {
     } else {
         DiffSource::History
     }
+}
+
+/// Case-insensitive in-diff search results (GitHub Desktop's `diff-search-input.tsx`).
+struct DiffSearch {
+    total: usize,
+    active: usize,
+    /// Byte ranges of every match, keyed by the line's stable flat index; each entry
+    /// carries its global match ordinal so the active hit can be highlighted separately.
+    ranges: HashMap<usize, Vec<(usize, Range<usize>)>>,
+}
+
+impl DiffSearch {
+    fn empty() -> Self {
+        Self {
+            total: 0,
+            active: 0,
+            ranges: HashMap::new(),
+        }
+    }
+
+    /// Collect matches in visual row order (in split mode, old half then new half).
+    fn of(flat: &FlattenedDiff, query: &str, active: usize) -> Self {
+        let needle = query.to_ascii_lowercase();
+        let mut search = Self::empty();
+        if needle.is_empty() {
+            return search;
+        }
+        let mut scan = |flat_index: usize, line: &str| {
+            if line.is_empty() {
+                return;
+            }
+            let lower = line.to_ascii_lowercase();
+            let mut offset = 0;
+            while let Some(pos) = lower[offset..].find(&needle) {
+                let start = offset + pos;
+                let end = start + needle.len();
+                let ordinal = search.total;
+                search.total += 1;
+                search
+                    .ranges
+                    .entry(flat_index)
+                    .or_default()
+                    .push((ordinal, start..end));
+                offset = end;
+            }
+        };
+        for row in flat.rows.iter() {
+            match row {
+                FlatDiffRow::UnifiedLine(line) => scan(line.flat, &line.text),
+                FlatDiffRow::SplitPair(old, new) => {
+                    if let Some(line) = old {
+                        scan(line.flat, &line.text);
+                    }
+                    if let Some(line) = new {
+                        scan(line.flat, &line.text);
+                    }
+                }
+                FlatDiffRow::HunkHeader { .. } => {}
+            }
+        }
+        search.active = if search.total > 0 {
+            active % search.total
+        } else {
+            0
+        };
+        search
+    }
+}
+
+/// The flattened diff currently shown in the right pane, used for search counting.
+fn active_flattened_diff(s: &AppState) -> Option<Rc<FlattenedDiff>> {
+    let diff = if cfg!(target_os = "android") {
+        None
+    } else if s.active_tab == SidebarTab::Changes
+        && s.active_change_path.is_some()
+        && s.active_diff.is_some()
+    {
+        s.active_diff.as_ref()
+    } else if s.active_tab == SidebarTab::History {
+        s.commit_file_diff.as_ref()
+    } else {
+        None
+    }?;
+    let mode = if cfg!(target_os = "android") {
+        DiffLayoutMode::Unified
+    } else {
+        s.store.prefs.diff_mode
+    };
+    let interactive = s.active_tab == SidebarTab::Changes && !s.viewing_stash;
+    Some(flattened_diff(diff, s.diff_revision, mode, interactive))
+}
+
+/// Number of matches for `query` in the currently displayed diff.
+pub fn count_diff_search_matches(s: &AppState, query: &str) -> usize {
+    let Some(flat) = active_flattened_diff(s) else {
+        return 0;
+    };
+    DiffSearch::of(&flat, query, 0).total
+}
+
+fn diff_search_for(s: &AppState, diff: &FileDiffData, query: &str) -> DiffSearch {
+    let mode = if cfg!(target_os = "android") {
+        DiffLayoutMode::Unified
+    } else {
+        s.store.prefs.diff_mode
+    };
+    let interactive = s.active_tab == SidebarTab::Changes && !s.viewing_stash;
+    let flat = flattened_diff(diff, s.diff_revision, mode, interactive);
+    DiffSearch::of(&flat, query, s.diff_search_active)
+}
+
+fn diff_search_bar(s: &AppState, t: &GitTheme, search: &DiffSearch) -> El {
+    let active = if search.total > 0 {
+        search.active + 1
+    } else {
+        0
+    };
+    let input = theme::input_box(
+        t,
+        "diff-search-frame",
+        &s.diff_search,
+        "Find in diff",
+        |s: &mut AppState| &mut s.diff_search,
+    )
+    .on_key_preview(|s: &mut AppState, key: &KeyEvent, _tx: &mut Tx| {
+        match &key.key {
+            Key::Enter => {
+                s.execute_context_action(ContextMenuAction::DiffSearchNext(key.mods.shift));
+                return true;
+            }
+            Key::Escape => {
+                s.execute_context_action(ContextMenuAction::CloseDiffSearch);
+                return true;
+            }
+            _ => {}
+        }
+        false
+    });
+    let counter = text(format!("{active}/{}", search.total))
+        .font(FONT_SM_NUM)
+        .color(if search.total == 0 {
+            t.text_muted
+        } else {
+            t.text
+        });
+    row()
+        .key("diff-search-bar")
+        .w_full()
+        .h(34.0)
+        .px(SPACING)
+        .gap(6.0)
+        .center_y()
+        .fill(t.box_alt_bg)
+        .border_sides([0.0, 0.0, 1.0, 0.0], t.border)
+        .child(input)
+        .child(counter)
+        .child(theme::icon_button(
+            t,
+            "diff-search-prev",
+            &icons::ARROW_UP,
+            24.0,
+            false,
+            |s: &mut AppState| s.execute_context_action(ContextMenuAction::DiffSearchNext(true)),
+        ))
+        .child(theme::icon_button(
+            t,
+            "diff-search-next",
+            &icons::ARROW_DOWN,
+            24.0,
+            false,
+            |s: &mut AppState| s.execute_context_action(ContextMenuAction::DiffSearchNext(false)),
+        ))
+        .child(theme::icon_button(
+            t,
+            "diff-search-close",
+            &icons::X,
+            24.0,
+            false,
+            |s: &mut AppState| s.execute_context_action(ContextMenuAction::CloseDiffSearch),
+        ))
 }
 
 /// Reload the current diff with the current context/whitespace options.
@@ -481,6 +672,7 @@ fn diff_body(
     diff: Option<&FileDiffData>,
     interactive: bool,
     source: DiffSource,
+    search: Option<Rc<DiffSearch>>,
 ) -> El {
     let Some(diff) = diff else {
         return col()
@@ -492,7 +684,7 @@ fn diff_body(
     };
     match &diff.kind {
         FileDiffKind::Text { hunks, .. } if !hunks.is_empty() => {
-            text_diff_body(s, t, diff, interactive, source)
+            text_diff_body(s, t, diff, interactive, source, search)
         }
         FileDiffKind::Text { .. } | FileDiffKind::Empty => {
             notice_card(t, &icons::FILE, "Empty file", None)
@@ -1089,7 +1281,7 @@ fn longest_line_columns(diff: &FileDiffData) -> usize {
 }
 
 /// Per-row context shared by every row builder.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct RowCx<'a> {
     t: &'a GitTheme,
     m: DiffMetrics,
@@ -1097,6 +1289,7 @@ struct RowCx<'a> {
     selection: Option<&'a DiffSelection>,
     language: Option<&'static str>,
     syntax: SyntaxTheme,
+    search: Option<Rc<DiffSearch>>,
 }
 
 fn text_diff_body(
@@ -1105,6 +1298,7 @@ fn text_diff_body(
     diff: &FileDiffData,
     interactive: bool,
     source: DiffSource,
+    search: Option<Rc<DiffSearch>>,
 ) -> El {
     let mode = if cfg!(target_os = "android") {
         DiffLayoutMode::Unified
@@ -1129,6 +1323,7 @@ fn text_diff_body(
     );
     let key_diff = Rc::clone(&flat);
     let build_diff = Rc::clone(&flat);
+    let row_search = search.clone();
 
     // One viewport scrolls both ways: rows stay a fixed 20px (so drag-selection maps straight
     // to rows) and long lines scroll sideways under the pinned gutter instead of wrapping.
@@ -1161,15 +1356,16 @@ fn text_diff_body(
                                 selection: selection.as_ref(),
                                 language,
                                 syntax,
+                                search: row_search.clone(),
                             };
-                            render_diff_row(s, cx, &build_diff.rows[index], index)
+                            render_diff_row(s, &cx, &build_diff.rows[index], index)
                         },
                     ),
             ),
         )
 }
 
-fn render_diff_row(s: &AppState, cx: RowCx, row: &FlatDiffRow, index: usize) -> El {
+fn render_diff_row(s: &AppState, cx: &RowCx, row: &FlatDiffRow, index: usize) -> El {
     match row {
         FlatDiffRow::HunkHeader {
             hunk,
@@ -1219,7 +1415,7 @@ fn line_is_diffable(kind: DiffLineKind) -> bool {
     matches!(kind, DiffLineKind::Added | DiffLineKind::Removed)
 }
 
-fn hunk_row(s: &AppState, cx: RowCx, hunk: usize, header: &str, can_expand: bool) -> El {
+fn hunk_row(s: &AppState, cx: &RowCx, hunk: usize, header: &str, can_expand: bool) -> El {
     let t = cx.t;
     let source = cx.source;
     let mut strip = gutter(t, cx.m.gutter_w, t.diff_hunk_gutter_bg, true);
@@ -1310,7 +1506,7 @@ fn hunk_selection_cell(t: &GitTheme, all: bool, some: bool) -> El {
     row().w(SELECTION_W).h_full().center().child(mark)
 }
 
-fn unified_row(s: &AppState, cx: RowCx, index: usize, line: &DiffRow) -> El {
+fn unified_row(s: &AppState, cx: &RowCx, index: usize, line: &DiffRow) -> El {
     let t = cx.t;
     let mut strip = gutter(t, cx.m.gutter_w, gutter_bg(t, Some(line.kind)), true);
     if let Some(selection) = cx.selection {
@@ -1337,7 +1533,7 @@ fn unified_row(s: &AppState, cx: RowCx, index: usize, line: &DiffRow) -> El {
         .fill(line_bg(t, line.kind))
         .child(strip)
         .child(sign_cell(t, line.kind))
-        .child(code_cell(cx, &line.text, &line.words, line.kind));
+        .child(code_cell(cx, line.flat, &line.text, &line.words, line.kind));
     if cx.selection.is_some() {
         row_el = row_el.on_secondary_press(open_line_menu);
     }
@@ -1352,7 +1548,7 @@ enum SplitSide {
 
 fn split_row(
     s: &AppState,
-    cx: RowCx,
+    cx: &RowCx,
     index: usize,
     old: Option<&DiffRow>,
     new: Option<&DiffRow>,
@@ -1381,7 +1577,7 @@ fn split_row(
 
 fn split_half(
     s: &AppState,
-    cx: RowCx,
+    cx: &RowCx,
     index: usize,
     line: Option<&DiffRow>,
     side: SplitSide,
@@ -1425,7 +1621,7 @@ fn split_half(
         .child(strip)
         .child(sign_cell(t, kind.unwrap_or(DiffLineKind::Context)));
     match line {
-        Some(line) => half.child(code_cell(cx, &line.text, &line.words, line.kind)),
+        Some(line) => half.child(code_cell(cx, line.flat, &line.text, &line.words, line.kind)),
         None => half.child(row().grow(1.0).h_full()),
     }
 }
@@ -1459,7 +1655,13 @@ fn sign_cell(t: &GitTheme, kind: DiffLineKind) -> El {
         .child(text(sign).font(FONT_DIFF).color(color))
 }
 
-fn code_cell(cx: RowCx, content: &str, words: &[Range<usize>], kind: DiffLineKind) -> El {
+fn code_cell(
+    cx: &RowCx,
+    flat: usize,
+    content: &str,
+    words: &[Range<usize>],
+    kind: DiffLineKind,
+) -> El {
     let t = cx.t;
     let found = rune_kit::syntax::highlight(cx.language, content);
     let mut spans = cx.syntax.spans(&found, 0);
@@ -1470,6 +1672,24 @@ fn code_cell(cx: RowCx, content: &str, words: &[Range<usize>], kind: DiffLineKin
                 && content.is_char_boundary(range.start)
                 && content.is_char_boundary(range.end)
             {
+                spans.push(Span::new(range.start, range.end).bg(background, 0.0));
+            }
+        }
+    }
+    if let Some(search) = cx.search.as_ref()
+        && let Some(matches) = search.ranges.get(&flat)
+    {
+        for (ordinal, range) in matches {
+            if range.start < range.end
+                && range.end <= content.len()
+                && content.is_char_boundary(range.start)
+                && content.is_char_boundary(range.end)
+            {
+                let background = if *ordinal == search.active {
+                    t.accent.alpha(0.55)
+                } else {
+                    t.accent.alpha(0.22)
+                };
                 spans.push(Span::new(range.start, range.end).bg(background, 0.0));
             }
         }

@@ -630,6 +630,25 @@ fn repository_menu(s: &AppState, x: f32, y: f32) -> Option<ContextMenuState> {
         ),
         ContextMenuItem::Separator,
         menu_item(
+            "Update Submodules",
+            !missing,
+            false,
+            ContextMenuAction::UpdateSubmodules,
+        ),
+        menu_item(
+            "Install Git LFS…",
+            !missing,
+            false,
+            ContextMenuAction::InstallGitLfs,
+        ),
+        menu_item(
+            "Check for Conflict Markers",
+            !missing,
+            false,
+            ContextMenuAction::CheckConflictMarkers,
+        ),
+        ContextMenuItem::Separator,
+        menu_item(
             "Remove Repository",
             true,
             true,

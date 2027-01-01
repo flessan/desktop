@@ -157,6 +157,11 @@ enum AppCommand {
     MergeIntoCurrentBranch,
     StashAllChanges,
     DiscardAllChanges,
+    FindInDiff,
+    PruneMergedBranches,
+    UpdateSubmodules,
+    InstallGitLfs,
+    CheckConflictMarkers,
     KeyboardShortcuts,
 }
 
@@ -326,6 +331,27 @@ fn run_command(s: &mut AppState, command: AppCommand) -> bool {
         }
         DiscardAllChanges if has_repo && has_changes => {
             s.execute_context_action(ContextMenuAction::DiscardAllChanges);
+            true
+        }
+        FindInDiff if has_repo && (s.active_diff.is_some() || s.commit_file_diff.is_some()) => {
+            s.diff_search_open = true;
+            s.diff_revision = s.diff_revision.wrapping_add(1);
+            true
+        }
+        PruneMergedBranches if has_repo && idle => {
+            s.execute_context_action(ContextMenuAction::PruneMergedBranches);
+            true
+        }
+        UpdateSubmodules if has_repo && idle => {
+            s.execute_context_action(ContextMenuAction::UpdateSubmodules);
+            true
+        }
+        InstallGitLfs if has_repo && idle => {
+            s.execute_context_action(ContextMenuAction::InstallGitLfs);
+            true
+        }
+        CheckConflictMarkers if has_repo && idle => {
+            s.execute_context_action(ContextMenuAction::CheckConflictMarkers);
             true
         }
         KeyboardShortcuts => {
@@ -573,6 +599,53 @@ fn with_menus(app: App<AppState>) -> App<AppState> {
                 run_command(s, AppCommand::DiscardAllChanges);
             },
         ),
+        MenuItem::separator().menu("Branch"),
+        command_item(
+            "Prune Merged Branches",
+            "branch.prune-merged",
+            Some("Branch"),
+            None,
+            |s, _| {
+                run_command(s, AppCommand::PruneMergedBranches);
+            },
+        ),
+        command_item(
+            "Find in Diff",
+            "view.find-in-diff",
+            Some("View"),
+            None,
+            |s, _| {
+                run_command(s, AppCommand::FindInDiff);
+            },
+        ),
+        MenuItem::separator().menu("Repository"),
+        command_item(
+            "Update Submodules",
+            "repository.update-submodules",
+            Some("Repository"),
+            None,
+            |s, _| {
+                run_command(s, AppCommand::UpdateSubmodules);
+            },
+        ),
+        command_item(
+            "Install Git LFS…",
+            "repository.install-lfs",
+            Some("Repository"),
+            None,
+            |s, _| {
+                run_command(s, AppCommand::InstallGitLfs);
+            },
+        ),
+        command_item(
+            "Check for Conflict Markers",
+            "repository.check-conflict-markers",
+            Some("Repository"),
+            None,
+            |s, _| {
+                run_command(s, AppCommand::CheckConflictMarkers);
+            },
+        ),
         command_item(
             "Keyboard Shortcuts",
             "help.shortcuts",
@@ -624,6 +697,23 @@ fn on_key(s: &mut AppState, key: &KeyEvent, tx: &mut Tx) -> bool {
         }
         Key::Text(t_str) if key.mods.ctrl && t_str == "`" => {
             tx.key_repeat() || run_command(s, AppCommand::OpenInTerminal)
+        }
+        // On a displayed diff, Cmd/Ctrl+F opens the in-diff find bar (GitHub Desktop's
+        // diff-search-input); on the Changes list it keeps toggling the file filter.
+        Key::Command('f') if !shift && !foreign => {
+            let diff_visible = (s.active_diff.is_some() && s.active_change_path.is_some())
+                || (s.active_tab == SidebarTab::History && s.commit_file_diff.is_some());
+            if diff_visible
+                && s.dialog == Dialog::None
+                && s.foldout == Foldout::None
+                && s.context_menu.is_none()
+                && !s.show_changes_filter
+            {
+                s.diff_search_open = true;
+                s.diff_revision = s.diff_revision.wrapping_add(1);
+                return true;
+            }
+            tx.key_repeat() || run_command(s, AppCommand::FilterChangedFiles)
         }
         Key::Command(c) if !foreign => match chord_command(*c, shift) {
             // A held chord fires once; its repeats are swallowed so the menu item doesn't fire.

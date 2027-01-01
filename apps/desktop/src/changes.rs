@@ -48,6 +48,12 @@ pub fn sidebar(s: &AppState, t: &GitTheme) -> El {
     if hidden > 0 {
         root = root.child(hidden_changes_notice(t, hidden));
     }
+    if !s.oversized_files.is_empty() {
+        root = root.child(lfs_warning_notice(s, t));
+    }
+    if !s.conflict_marker_files.is_empty() {
+        root = root.child(conflict_marker_notice(s, t));
+    }
 
     root = root.child(commit_box(s, t));
 
@@ -840,6 +846,77 @@ fn hidden_changes_notice(t: &GitTheme, hidden: usize) -> El {
         .fill(t.warning_bg)
         .child(icon(&icons::ALERT, 12.0).color(t.warning))
         .child(text(label).font(FONT_SM_SEMIBOLD).color(t.text).truncate())
+}
+
+/// GitHub Desktop's oversized-files warning (`oversized-files-warning.tsx`): files over
+/// 100 MiB should be tracked with Git LFS before committing.
+fn lfs_warning_notice(s: &AppState, t: &GitTheme) -> El {
+    let first = s.oversized_files.first().cloned().unwrap_or_default();
+    let pattern = first
+        .rsplit_once('.')
+        .filter(|(_, ext)| !ext.is_empty() && ext.len() <= 12)
+        .map(|(_, ext)| format!("*.{ext}"))
+        .unwrap_or_else(|| first.clone());
+    let count = s.oversized_files.len();
+    let label = format!(
+        "{count} file{} over 100 MB not tracked by Git LFS",
+        if count == 1 { "" } else { "s" }
+    );
+    let mut row_el = row()
+        .key("lfs-oversized-notice")
+        .w_full()
+        .min_h(24.0)
+        .px(SPACING)
+        .gap(6.0)
+        .center_y()
+        .fill(t.warning_bg)
+        .child(icon(&icons::ALERT, 12.0).color(t.warning))
+        .child(text(label).font(FONT_SM_SEMIBOLD).color(t.text).truncate());
+    if !s.uses_lfs {
+        row_el = row_el.child(theme::secondary_button::<AppState>(
+            t,
+            "lfs-install-button",
+            "Set up LFS",
+            true,
+            |s, _| s.execute_context_action(ContextMenuAction::InstallGitLfs),
+        ));
+    } else {
+        row_el = row_el.child(theme::secondary_button::<AppState>(
+            t,
+            "lfs-track-button",
+            "Track with LFS",
+            true,
+            move |s, _| {
+                s.execute_context_action(ContextMenuAction::TrackWithGitLfs(pattern.clone()));
+            },
+        ));
+    }
+    row_el
+}
+
+fn conflict_marker_notice(s: &AppState, t: &GitTheme) -> El {
+    let count = s.conflict_marker_files.len();
+    let label = format!(
+        "Leftover conflict markers in {count} file{}",
+        if count == 1 { "" } else { "s" }
+    );
+    row()
+        .key("conflict-marker-notice")
+        .w_full()
+        .min_h(24.0)
+        .px(SPACING)
+        .gap(6.0)
+        .center_y()
+        .fill(t.warning_bg)
+        .child(icon(&icons::ALERT, 12.0).color(t.warning))
+        .child(text(label).font(FONT_SM_SEMIBOLD).color(t.text).truncate())
+        .child(theme::secondary_button::<AppState>(
+            t,
+            "conflict-marker-check",
+            "Check",
+            true,
+            |s, _| s.execute_context_action(ContextMenuAction::CheckConflictMarkers),
+        ))
 }
 
 fn commit_box(s: &AppState, t: &GitTheme) -> El {

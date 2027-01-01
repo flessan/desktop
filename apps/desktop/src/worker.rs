@@ -10,7 +10,7 @@ use git_core::*;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use rune::{Tx, Waker};
 
-use crate::state::{AppState, Banner, BgCommand, BgEvent, Foldout};
+use crate::state::{AppState, Banner, BgCommand, BgEvent, Foldout, RepoRefreshExtras};
 
 /// Quiet period a burst of filesystem changes must reach before the UI is told to refresh.
 const FS_DEBOUNCE: Duration = Duration::from_millis(400);
@@ -94,7 +94,16 @@ pub fn apply_event(s: &mut AppState, ev: BgEvent, tx: &mut Tx) -> bool {
             gitignore,
             repo_user_name,
             repo_user_email,
+            extras,
         } => {
+            let RepoRefreshExtras {
+                recent_branches,
+                submodules,
+                oversized_files,
+                lfs_patterns,
+                uses_lfs,
+                conflict_markers,
+            } = *extras;
             if s.active_repo_path().as_deref() != Some(repo_path.as_path()) {
                 return false;
             }
@@ -110,7 +119,7 @@ pub fn apply_event(s: &mut AppState, ev: BgEvent, tx: &mut Tx) -> bool {
                     file.selection = selection.clone();
                 }
             }
-            s.status = status;
+            s.status = *status;
             s.branches = branches;
             s.worktrees = worktrees;
             s.commits = commits;
@@ -118,6 +127,12 @@ pub fn apply_event(s: &mut AppState, ev: BgEvent, tx: &mut Tx) -> bool {
             s.repo_gitignore_cache = gitignore;
             s.repo_user_name_cache = repo_user_name;
             s.repo_user_email_cache = repo_user_email;
+            s.recent_branches = recent_branches;
+            s.submodules = submodules;
+            s.oversized_files = oversized_files;
+            s.uses_lfs = uses_lfs;
+            s.lfs_patterns = lfs_patterns;
+            s.conflict_marker_files = conflict_markers;
             s.diff_revision = s.diff_revision.wrapping_add(1);
             s.undo_in_flight = false;
             s.stash_in_flight = false;
@@ -618,7 +633,10 @@ fn run_command(
             repo_path,
             default_branch,
         } => match refresh_event(&repo_path, &default_branch) {
-            Ok(event) => events.send(event),
+            Ok(event) => {
+                events.send(event);
+                auto_prune_if_due(&repo_path, &default_branch, events);
+            }
             Err(err) => events.send(failure(&err)),
         },
         BgCommand::LoadWorkingDiff {
@@ -804,8 +822,9 @@ fn run_command(
             is_remote,
             stash_first,
         } => {
-            report(
+            report_with_submodules(
                 events,
+                &repo_path,
                 branch_ops::switch_branch(&repo_path, &name, is_remote, stash_first),
                 "Switched branch",
             );
@@ -845,8 +864,9 @@ fn run_command(
             source_branch,
             squash,
         } => {
-            report(
+            report_with_submodules(
                 events,
+                &repo_path,
                 branch_ops::merge_branch(&repo_path, &source_branch, squash),
                 "Merged branch",
             );
@@ -855,8 +875,9 @@ fn run_command(
             repo_path,
             base_branch,
         } => {
-            report(
+            report_with_submodules(
                 events,
+                &repo_path,
                 branch_ops::rebase_branch(&repo_path, &base_branch),
                 "Rebased branch",
             );
@@ -1055,7 +1076,7 @@ fn run_command(
             let result = run_with_progress(events, |progress| {
                 remote_ops::pull(&repo_path, rebase, progress)
             });
-            report(events, result, PULL_SUCCEEDED);
+            report_with_submodules(events, &repo_path, result, PULL_SUCCEEDED);
         }
         BgCommand::Push {
             repo_path,
@@ -1203,14 +1224,101 @@ fn run_command(
                 *watched = WatchedRepo::start(repo_path, signals.clone());
             }
         }
+        BgCommand::PruneMergedBranches { repo_path } => {
+            let default = branch_ops::list_branches(&repo_path, "main")
+                .ok()
+                .and_then(|branches| {
+                    branches
+                        .into_iter()
+                        .find(|b| b.is_default)
+                        .map(|b| b.short_name)
+                })
+                .unwrap_or_else(|| "main".to_string());
+            match reflog::prune_merged_branches(&repo_path, &default, reflog::BRANCH_PRUNER_DAYS) {
+                Ok(pruned) => {
+                    let message = if pruned.deleted.is_empty() {
+                        "No merged branches to prune".to_string()
+                    } else {
+                        format!("Pruned {} merged branch(es)", pruned.deleted.len())
+                    };
+                    events.send(BgEvent::ActionSucceeded {
+                        message,
+                        refresh: true,
+                    });
+                }
+                Err(err) => events.send(failure(&err)),
+            }
+        }
+        BgCommand::UpdateSubmodules { repo_path } => {
+            report(
+                events,
+                submodule::update_submodules(&repo_path, true),
+                "Updated submodules",
+            );
+        }
+        BgCommand::LfsInstall { repo_path } => {
+            report(
+                events,
+                lfs::install_lfs_hooks(&repo_path, false),
+                "Installed Git LFS hooks",
+            );
+        }
+        BgCommand::LfsTrack { repo_path, pattern } => {
+            let result = git_exec::run_git(
+                &repo_path,
+                &["lfs", "track", &pattern],
+                git_exec::DEFAULT_TIMEOUT,
+            )
+            .map(|_| ());
+            report(events, result, &format!("Tracking {pattern} with Git LFS"));
+        }
+        BgCommand::CheckConflictMarkers { repo_path } => {
+            match trailers::get_files_with_conflict_markers(&repo_path) {
+                Ok(files) => {
+                    let message = if files.is_empty() {
+                        "No conflict markers found".to_string()
+                    } else {
+                        format!("Conflict markers in {} file(s)", files.len())
+                    };
+                    events.send(BgEvent::ActionSucceeded {
+                        message,
+                        refresh: true,
+                    });
+                }
+                Err(err) => events.send(failure(&err)),
+            }
+        }
     }
 }
 
 /// Read everything the Changes and History panes need for one repository snapshot.
 fn refresh_event(repo_path: &Path, default_branch: &str) -> Result<BgEvent> {
+    let status = status::read_status(repo_path)?;
+    let staged_paths: Vec<String> = status
+        .files
+        .iter()
+        .filter(|f| f.staged_status.is_some_and(|c| c != ' ' && c != '?'))
+        .map(|f| f.path.clone())
+        .collect();
+    let oversized_files = lfs::oversized_files(repo_path, &staged_paths);
+    let uses_lfs = lfs::is_using_lfs(repo_path).unwrap_or(false);
+    let lfs_patterns = std::fs::read_to_string(repo_path.join(".gitattributes"))
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| line.contains("filter=lfs") && !line.trim_start().starts_with('#'))
+        .filter_map(|line| line.split_whitespace().next())
+        .map(str::to_string)
+        .collect();
+    let conflict_markers = trailers::get_files_with_conflict_markers(repo_path)
+        .map(|map| {
+            let mut files: Vec<String> = map.into_keys().collect();
+            files.sort();
+            files
+        })
+        .unwrap_or_default();
     Ok(BgEvent::RepoRefreshed {
         repo_path: repo_path.to_path_buf(),
-        status: status::read_status(repo_path)?,
+        status: Box::new(status),
         branches: branch_ops::list_branches(repo_path, default_branch)?,
         worktrees: branch_ops::list_worktrees(repo_path)?,
         commits: history::read_commits(repo_path, None, 0, COMMIT_PAGE, None)?,
@@ -1218,6 +1326,15 @@ fn refresh_event(repo_path: &Path, default_branch: &str) -> Result<BgEvent> {
         gitignore: remote_ops::read_gitignore(repo_path),
         repo_user_name: git_exec::get_config(Some(repo_path), "user.name").unwrap_or_default(),
         repo_user_email: git_exec::get_config(Some(repo_path), "user.email").unwrap_or_default(),
+        extras: Box::new(RepoRefreshExtras {
+            recent_branches: reflog::get_recent_branches(repo_path, reflog::RECENT_BRANCH_LIMIT)
+                .unwrap_or_default(),
+            submodules: submodule::list_submodules(repo_path).unwrap_or_default(),
+            oversized_files,
+            uses_lfs,
+            lfs_patterns,
+            conflict_markers,
+        }),
     })
 }
 
@@ -1272,6 +1389,33 @@ fn worktree_command_path(repo_path: &Path, target: &Path) -> PathBuf {
         .unwrap_or_else(|| repo_path.to_path_buf())
 }
 
+/// Last automatic branch-prune run, in unix seconds (0 = never).
+static LAST_AUTO_PRUNE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// GitHub Desktop's `branch-pruner.ts`: once every 24 hours, delete local branches merged into
+/// the default branch that have not been checked out in the last 14 days.
+fn auto_prune_if_due(repo_path: &Path, default_branch: &str, events: &Events) {
+    use std::sync::atomic::Ordering;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let last = LAST_AUTO_PRUNE.load(Ordering::Relaxed);
+    if last != 0 && now.saturating_sub(last) < reflog::BRANCH_PRUNER_INTERVAL_SECS as u64 {
+        return;
+    }
+    LAST_AUTO_PRUNE.store(now, Ordering::Relaxed);
+    if let Ok(pruned) =
+        reflog::prune_merged_branches(repo_path, default_branch, reflog::BRANCH_PRUNER_DAYS)
+        && !pruned.deleted.is_empty()
+    {
+        events.send(BgEvent::ActionSucceeded {
+            message: format!("Pruned {} merged branch(es)", pruned.deleted.len()),
+            refresh: true,
+        });
+    }
+}
+
 /// Send the outcome of a command that only reports success or failure.
 fn report<T>(events: &Events, result: Result<T>, message: &str) {
     match result {
@@ -1279,6 +1423,23 @@ fn report<T>(events: &Events, result: Result<T>, message: &str) {
             message: message.to_string(),
             refresh: true,
         }),
+        Err(err) => events.send(failure(&err)),
+    }
+}
+
+/// Report an operation and then update submodules, as GitHub Desktop's
+/// `updateSubmodulesAfterOperation` does after checkout/pull/merge/rebase.
+fn report_with_submodules<T>(events: &Events, repo_path: &Path, result: Result<T>, message: &str) {
+    match result {
+        Ok(_) => {
+            if let Err(err) = submodule::update_submodules(repo_path, true) {
+                tracing::warn!(%err, "failed to update submodules");
+            }
+            events.send(BgEvent::ActionSucceeded {
+                message: message.to_string(),
+                refresh: true,
+            });
+        }
         Err(err) => events.send(failure(&err)),
     }
 }

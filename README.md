@@ -10,9 +10,10 @@ This is an independent project and is not affiliated with or endorsed by GitHub.
 ## Features
 
 - **Changes and staging:** inspect working-tree changes, stage files or individual lines and hunks, stash changes, amend commits, and undo the latest commit.
-- **Diff viewer:** unified and side-by-side layouts, syntax highlighting, word-level change highlights, whitespace controls, expandable context, and image comparisons.
+- **Diff viewer:** unified and side-by-side layouts, syntax highlighting, word-level change highlights, in-diff search with match navigation, whitespace controls, expandable context, and image comparisons.
 - **History:** browse and search commits, compare branches, cherry-pick, reorder or squash commits, revert, reset, and work with tags.
-- **Branches and worktrees:** create, rename, switch, merge, rebase, and remove branches and worktrees, with a conflict preview and resolver.
+- **Branches and worktrees:** create, rename, switch, merge, rebase, and remove branches and worktrees, with a conflict preview and resolver. Reflog-based recent branches and automatic pruning of old merged branches are included.
+- **Git LFS and submodules:** configure LFS tracked patterns in repository settings, warn about oversized files not tracked by LFS, install LFS hooks, detect leftover conflict markers via `git diff --check`, and initialize/update submodules after Git operations.
 - **GitHub integration:** view pull requests and CI checks, open repositories on GitHub, and authenticate through GitHub CLI or a personal access token.
 - **Native desktop integration:** platform-specific window controls, editor and terminal launchers, clipboard, file manager, and Trash support.
 - **Android experiment:** an independent Kotlin/Compose frontend uses embedded libgit2 through JNI for local Git operations and Rust JNI for GitHub API requests. Android support is experimental.

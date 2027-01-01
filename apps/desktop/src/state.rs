@@ -123,6 +123,7 @@ pub enum RepoSettingsTab {
     IgnoredFiles,
     GitConfig,
     ForkBehavior,
+    GitLfs,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -336,6 +337,14 @@ pub enum ContextMenuAction {
     OpenCloneDialog,
     OpenCreateRepoDialog,
     OpenAddLocalDialog,
+    // GitHub Desktop maintenance / Git LFS / submodule / diff search actions
+    PruneMergedBranches,
+    UpdateSubmodules,
+    InstallGitLfs,
+    TrackWithGitLfs(String),
+    CheckConflictMarkers,
+    DiffSearchNext(bool),
+    CloseDiffSearch,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -656,6 +665,39 @@ pub enum BgCommand {
     WatchRepo {
         repo_path: PathBuf,
     },
+    /// Prune merged local branches not checked out within 14 days (`branch-pruner.ts`).
+    PruneMergedBranches {
+        repo_path: PathBuf,
+    },
+    /// Initialize and update submodules after checkout/pull (`submodule.ts`).
+    UpdateSubmodules {
+        repo_path: PathBuf,
+    },
+    /// Install the repository's Git LFS hooks (`git lfs install`).
+    LfsInstall {
+        repo_path: PathBuf,
+    },
+    /// Track a path pattern with Git LFS (`git lfs track`).
+    LfsTrack {
+        repo_path: PathBuf,
+        pattern: String,
+    },
+    /// Report files containing leftover conflict markers (`git diff --check`).
+    CheckConflictMarkers {
+        repo_path: PathBuf,
+    },
+}
+
+/// Supplementary per-repository metadata gathered during a refresh, boxed so
+/// `BgEvent::RepoRefreshed` stays compact alongside the other event variants.
+#[derive(Clone, Debug)]
+pub struct RepoRefreshExtras {
+    pub recent_branches: Vec<BranchCheckout>,
+    pub submodules: Vec<SubmoduleEntry>,
+    pub oversized_files: Vec<String>,
+    pub lfs_patterns: Vec<String>,
+    pub uses_lfs: bool,
+    pub conflict_markers: Vec<String>,
 }
 
 /// Events sent back from background worker thread to the Rune UI thread.
@@ -668,7 +710,7 @@ pub enum BgEvent {
     },
     RepoRefreshed {
         repo_path: PathBuf,
-        status: WorkingTreeStatus,
+        status: Box<WorkingTreeStatus>,
         branches: Vec<Branch>,
         worktrees: Vec<WorktreeInfo>,
         commits: Vec<Commit>,
@@ -676,6 +718,7 @@ pub enum BgEvent {
         gitignore: String,
         repo_user_name: String,
         repo_user_email: String,
+        extras: Box<RepoRefreshExtras>,
     },
     WorkingDiffLoaded {
         path: String,
@@ -763,6 +806,12 @@ pub struct AppState {
     pub diff_revision: u64,
     pub force_large_paths: BTreeSet<String>,
     pub diff_options_open: bool,
+    /// In-diff find bar (GitHub Desktop's `diff-search-input.tsx`).
+    pub diff_search_open: bool,
+    pub diff_search: TextEdit,
+    pub diff_search_active: usize,
+    pub diff_search_matches: usize,
+    pub diff_search_last_query: String,
     pub undo_in_flight: bool,
     pub stash_in_flight: bool,
     pub history_search_active: Option<String>,
@@ -770,6 +819,14 @@ pub struct AppState {
     pub image_diff_mode: ImageDiffMode,
     pub image_swipe_fraction: f32,
     pub image_onion_opacity: f32,
+
+    // Reflog-derived branch history, Git LFS warnings, submodules and conflict markers
+    pub recent_branches: Vec<BranchCheckout>,
+    pub submodules: Vec<SubmoduleEntry>,
+    pub oversized_files: Vec<String>,
+    pub uses_lfs: bool,
+    pub lfs_patterns: Vec<String>,
+    pub conflict_marker_files: Vec<String>,
 
     // History state
     pub selected_commit_shas: Vec<String>,
@@ -802,6 +859,7 @@ pub struct AppState {
     pub modal_field_2: TextEdit,
     pub modal_field_3: TextEdit,
     pub modal_textarea: TextEdit,
+    pub lfs_pattern_input: TextEdit,
     pub merge_preview: Option<MergeTreePreview>,
 
     // UI overlays, chrome & layout widths
@@ -871,6 +929,11 @@ impl AppState {
             diff_revision: 1,
             force_large_paths: BTreeSet::new(),
             diff_options_open: false,
+            diff_search_open: false,
+            diff_search: TextEdit::new(""),
+            diff_search_active: 0,
+            diff_search_matches: 0,
+            diff_search_last_query: String::new(),
             undo_in_flight: false,
             stash_in_flight: false,
             history_search_active: None,
@@ -878,6 +941,12 @@ impl AppState {
             image_diff_mode: ImageDiffMode::TwoUp,
             image_swipe_fraction: 0.5,
             image_onion_opacity: 0.5,
+            recent_branches: Vec::new(),
+            submodules: Vec::new(),
+            oversized_files: Vec::new(),
+            uses_lfs: false,
+            lfs_patterns: Vec::new(),
+            conflict_marker_files: Vec::new(),
             selected_commit_shas: Vec::new(),
             commit_details: None,
             active_commit_file: None,
@@ -904,6 +973,7 @@ impl AppState {
             modal_field_2: TextEdit::new(""),
             modal_field_3: TextEdit::new(""),
             modal_textarea: TextEdit::new(""),
+            lfs_pattern_input: TextEdit::new(""),
             merge_preview: None,
             foldout: Foldout::None,
             branch_foldout_tab: BranchFoldoutTab::Branches,
@@ -1049,6 +1119,10 @@ impl AppState {
             self.context_menu = None;
             return true;
         }
+        if self.diff_search_open {
+            self.execute_context_action(ContextMenuAction::CloseDiffSearch);
+            return true;
+        }
         if self.diff_options_open {
             self.diff_options_open = false;
             return true;
@@ -1063,6 +1137,22 @@ impl AppState {
             return true;
         }
         false
+    }
+
+    /// Recount in-diff search matches for the current query and clamp the active ordinal.
+    pub fn refresh_diff_search(&mut self) {
+        let query = self.diff_search.text.trim().to_string();
+        let total = crate::diff_view::count_diff_search_matches(self, &query);
+        if query != self.diff_search_last_query {
+            self.diff_search_last_query = query;
+            self.diff_search_active = 0;
+        }
+        self.diff_search_matches = total;
+        self.diff_search_active = if total > 0 {
+            self.diff_search_active % total
+        } else {
+            0
+        };
     }
 
     pub fn select_repository(&mut self, repo_id: RepoId) {
@@ -1094,6 +1184,17 @@ impl AppState {
         self.active_diff = None;
         self.diff_context_lines = 3;
         self.diff_revision = self.diff_revision.wrapping_add(1);
+        self.diff_search_open = false;
+        self.diff_search.clear();
+        self.diff_search_active = 0;
+        self.diff_search_matches = 0;
+        self.diff_search_last_query.clear();
+        self.recent_branches.clear();
+        self.submodules.clear();
+        self.oversized_files.clear();
+        self.conflict_marker_files.clear();
+        self.uses_lfs = false;
+        self.lfs_patterns.clear();
         self.force_large_paths.clear();
         self.selected_commit_shas.clear();
         self.commit_details = None;
@@ -1175,6 +1276,7 @@ impl AppState {
         self.modal_field_2.clear();
         self.modal_field_3.clear();
         self.modal_textarea.clear();
+        self.lfs_pattern_input.clear();
     }
 
     pub fn select_change_file(&mut self, path: String) {
@@ -1766,6 +1868,58 @@ impl AppState {
                 self.foldout = Foldout::None;
                 self.modal_field_1.clear();
                 self.dialog = Dialog::AddLocalRepository;
+            }
+            ContextMenuAction::PruneMergedBranches => {
+                if let Some(p) = repo_path {
+                    self.foldout = Foldout::None;
+                    self.send_bg(BgCommand::PruneMergedBranches { repo_path: p });
+                }
+            }
+            ContextMenuAction::UpdateSubmodules => {
+                if let Some(p) = repo_path {
+                    self.foldout = Foldout::None;
+                    self.send_bg(BgCommand::UpdateSubmodules { repo_path: p });
+                }
+            }
+            ContextMenuAction::InstallGitLfs => {
+                if let Some(p) = repo_path {
+                    self.foldout = Foldout::None;
+                    self.send_bg(BgCommand::LfsInstall { repo_path: p });
+                }
+            }
+            ContextMenuAction::TrackWithGitLfs(pattern) => {
+                if let Some(p) = repo_path {
+                    self.send_bg(BgCommand::LfsTrack {
+                        repo_path: p,
+                        pattern,
+                    });
+                }
+            }
+            ContextMenuAction::CheckConflictMarkers => {
+                if let Some(p) = repo_path {
+                    self.foldout = Foldout::None;
+                    self.send_bg(BgCommand::CheckConflictMarkers { repo_path: p });
+                }
+            }
+            ContextMenuAction::CloseDiffSearch => {
+                self.diff_search_open = false;
+                self.diff_search.clear();
+                self.diff_search_active = 0;
+                self.diff_search_matches = 0;
+                self.diff_search_last_query.clear();
+                self.diff_revision = self.diff_revision.wrapping_add(1);
+            }
+            ContextMenuAction::DiffSearchNext(backwards) => {
+                self.refresh_diff_search();
+                if self.diff_search_matches > 0 {
+                    self.diff_search_active = if backwards {
+                        (self.diff_search_active + self.diff_search_matches - 1)
+                            % self.diff_search_matches
+                    } else {
+                        (self.diff_search_active + 1) % self.diff_search_matches
+                    };
+                    self.diff_revision = self.diff_revision.wrapping_add(1);
+                }
             }
         }
     }

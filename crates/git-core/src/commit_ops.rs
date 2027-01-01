@@ -28,7 +28,7 @@ pub fn create_commit(repo_path: &Path, req: &CommitRequest) -> Result<UndoCommit
         stage_file(repo_path, file)?;
     }
 
-    let message = format_message(&req.summary, &req.description, &req.co_authors);
+    let message = format_message(repo_path, &req.summary, &req.description, &req.co_authors);
     let mut args = vec!["commit"];
     if req.amend {
         args.push("--amend");
@@ -179,7 +179,7 @@ pub fn squash_commits(
     let base = rebase_base(repo_path, &involved)?;
 
     let mut temp = TempFiles::new();
-    let message = format_message(summary, description, &[]);
+    let message = format_message(repo_path, summary, description, &[]);
     let message_path = temp.write("message", &message, false)?;
     let editor_script = format!(
         "#!/bin/sh\ncat {} > \"$1\"\n",
@@ -708,7 +708,12 @@ fn prepare_renamed_index_entry(repo_path: &Path, old_path: &str, new_path: &str)
     Ok(())
 }
 
-fn format_message(summary: &str, description: &str, co_authors: &[CoAuthor]) -> String {
+fn format_message(
+    repo_path: &Path,
+    summary: &str,
+    description: &str,
+    co_authors: &[CoAuthor],
+) -> String {
     let mut message = summary.trim().to_string();
     let description = description.trim();
     if !description.is_empty() {
@@ -716,18 +721,23 @@ fn format_message(summary: &str, description: &str, co_authors: &[CoAuthor]) -> 
         message.push_str(description);
     }
     if !co_authors.is_empty() {
-        let trailers: Vec<String> = co_authors
+        let trailers: Vec<crate::trailers::Trailer> = co_authors
             .iter()
-            .map(|co_author| {
-                format!(
-                    "Co-authored-by: {} <{}>",
-                    co_author.name.trim(),
-                    co_author.email.trim()
-                )
+            .map(|co_author| crate::trailers::Trailer {
+                token: "Co-authored-by".to_string(),
+                value: format!("{} <{}>", co_author.name.trim(), co_author.email.trim()),
             })
             .collect();
-        message.push_str("\n\n");
-        message.push_str(&trailers.join("\n"));
+        // Respect the repository's trailer configuration via git interpret-trailers, as
+        // GitHub Desktop's mergeTrailers does, falling back to direct formatting.
+        return crate::trailers::merge_trailers(repo_path, &message, &trailers, false)
+            .unwrap_or_else(|_| {
+                let lines: Vec<String> = trailers
+                    .iter()
+                    .map(|t| format!("{}: {}", t.token, t.value))
+                    .collect();
+                format!("{message}\n\n{}\n", lines.join("\n"))
+            });
     }
     message.push('\n');
     message

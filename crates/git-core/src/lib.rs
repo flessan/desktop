@@ -8,9 +8,16 @@ pub mod embedded;
 pub mod git_exec;
 pub mod github;
 pub mod history;
+pub mod lfs;
 pub mod model;
 pub mod persist;
+pub mod reflog;
 pub mod remote_ops;
 pub mod status;
+pub mod submodule;
+pub mod trailers;
 
 pub use model::*;
+pub use reflog::{BranchCheckout, PruneResult};
+pub use submodule::{SubmoduleEntry, SubmoduleStatus};
+pub use trailers::Trailer;

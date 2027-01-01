@@ -693,7 +693,20 @@ fn branch_list(s: &AppState, t: &GitTheme) -> El {
             other.push(branch);
         }
     }
-    recent.sort_by_key(|branch| std::cmp::Reverse(branch.tip_timestamp));
+    // GitHub Desktop orders "Recent Branches" by reflog checkout recency, falling back to
+    // commit timestamp for branches that have no recorded checkout.
+    let checkouts: std::collections::HashMap<&str, i64> = s
+        .recent_branches
+        .iter()
+        .map(|entry| (entry.branch.as_str(), entry.timestamp))
+        .collect();
+    recent.sort_by_key(|branch| {
+        let checkout = checkouts
+            .get(branch.short_name.as_str())
+            .copied()
+            .unwrap_or(0);
+        std::cmp::Reverse((checkout, branch.tip_timestamp))
+    });
     other.sort_by(|a, b| a.name.cmp(&b.name));
 
     let mut rows = Vec::new();
@@ -994,6 +1007,13 @@ fn branch_menu(name: &str, is_remote: bool, is_head: bool) -> Vec<ContextMenuIte
             true,
             false,
         ),
+        ContextMenuItem::Separator,
+        menu_action(
+            "Prune merged branches",
+            ContextMenuAction::PruneMergedBranches,
+            true,
+            false,
+        ),
     ]
 }
 
@@ -1020,8 +1040,18 @@ fn branch_footer(s: &AppState, t: &GitTheme) -> El {
                     };
                 },
             )
-            .w_full(),
+            .grow(1.0),
         )
+        .gap(6.0)
+        .child(theme::secondary_button(
+            t,
+            "branch-foldout-prune",
+            "Prune",
+            true,
+            |s: &mut AppState, _| {
+                s.execute_context_action(ContextMenuAction::PruneMergedBranches);
+            },
+        ))
 }
 
 fn pull_request_row(s: &AppState, t: &GitTheme, pr: &PullRequest) -> El {

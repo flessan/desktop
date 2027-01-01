@@ -101,13 +101,13 @@ device.
 
 ## Repository layout
 
-- `crates/git-core` — Git subprocess engine, diff and history parsing, GitHub integration, and persistence.
-- `apps/desktop` — shared Rune application library and native desktop executable.
-- `apps/android` — independent Kotlin/Compose Android application and Rust JNI bridge.
-- `packaging/` — platform packaging scripts used by release CI.
-- `.github/workflows/ci.yml` — formatting, tests, Clippy, and Android checks.
-- `.github/workflows/build.yml` — cross-platform release builds and GitHub Release publishing.
-- `packaging/windows/desktop.wxs` — WiX source for the Windows x64 MSI installer.
+- `crates/git-core` - Git subprocess engine, diff and history parsing, GitHub integration, and persistence.
+- `apps/desktop` - shared Rune application library and native desktop executable.
+- `apps/android` - independent Kotlin/Compose Android application and Rust JNI bridge.
+- `packaging/` - platform packaging scripts used by release CI.
+- `.github/workflows/ci.yml` - formatting, tests, Clippy, and Android checks.
+- `.github/workflows/build.yml` - cross-platform release builds and GitHub Release publishing.
+- `packaging/windows/desktop.wxs` - WiX source for the Windows x64 MSI installer.
 
 ## License
 

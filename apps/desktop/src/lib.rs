@@ -1,4 +1,4 @@
-//! flessan/desktop — A blazing-fast native Rune recreation of GitHub Desktop 3.6.3.
+//! flessan/desktop - A blazing-fast native Rune recreation of GitHub Desktop 3.6.3.
 
 mod changes;
 mod dialogs;
@@ -798,7 +798,7 @@ fn titlebar_strip(s: &AppState, t: &theme::GitTheme, cx: &Cx<AppState>) -> Optio
     let insets = cx.chrome_insets();
     let clear = insets.leading.max(insets.trailing);
     let title = match s.selected_repo() {
-        Some(repo) => format!("{} — flessan/desktop", repo.display_name()),
+        Some(repo) => format!("{} - flessan/desktop", repo.display_name()),
         None => "flessan/desktop".to_string(),
     };
     Some(

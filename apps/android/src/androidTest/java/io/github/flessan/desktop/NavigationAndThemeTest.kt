@@ -1,8 +1,6 @@
 package io.github.flessan.desktop
 
 import android.content.Context
-import androidx.compose.ui.test.assertExists
-import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -31,7 +29,7 @@ class NavigationAndThemeTest {
      * Preferences live on the device between tests, so each test starts from the defaults.
      * This runs before the activity launches, which the compose rule does at the start of the test.
      */
-    private val clearPreferences = object : TestRule {
+    private val clearPreferences: TestRule = object : TestRule {
         override fun apply(base: Statement, description: Description): Statement = object : Statement() {
             override fun evaluate() {
                 InstrumentationRegistry.getInstrumentation().targetContext
@@ -45,7 +43,7 @@ class NavigationAndThemeTest {
     }
 
     @get:Rule(order = 0)
-    val resetState = clearPreferences
+    val resetState: TestRule = clearPreferences
 
     @get:Rule(order = 1)
     val composeRule = createAndroidComposeRule<MainActivity>()

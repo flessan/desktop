@@ -192,6 +192,9 @@ data class AppPreferences(
     /** A URI or `intent:` link the Custom app opens. Never exported: it can carry tokens. */
     val customAppLink: String = "",
 ) {
+    /** Whether a celebration burst plays. Reduced motion always suppresses it, and the toggle can turn it off too. */
+    fun showsCelebrations(): Boolean = celebrationAnimations && !reducedMotion
+
     fun validated(): AppPreferences = copy(
         version = CURRENT_VERSION,
         accentColor = accentColor.uppercase().takeIf { it in ACCENT_COLORS } ?: "BLUE",

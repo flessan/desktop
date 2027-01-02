@@ -137,7 +137,7 @@ fun PreferencesScreen(
             if (matches("high contrast")) SettingsRow("High contrast", "Stronger text and accent contrast") {
                 Switch(checked = preferences.highContrast, onCheckedChange = { newValue -> viewModel.updatePreferences { value -> value.copy(highContrast = newValue) } })
             }
-            if (matches("celebration", "confetti", "animation")) SettingsRow("Celebration animations", "Confetti after a successful commit or push") {
+            if (matches("celebration", "confetti", "animation")) SettingsRow("Celebration animations", "Confetti after a successful commit or push. Suppressed while Reduced motion is on.") {
                 Switch(
                     checked = preferences.celebrationAnimations,
                     onCheckedChange = { newValue -> viewModel.updatePreferences { value -> value.copy(celebrationAnimations = newValue) } },

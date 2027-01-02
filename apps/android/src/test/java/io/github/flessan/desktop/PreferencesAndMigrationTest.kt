@@ -172,6 +172,14 @@ class PreferencesAndMigrationTest {
     }
 
     @Test
+    fun reducedMotionSuppressesCelebrationsAndTheToggleCanTurnThemOff() {
+        assertTrue(AppPreferences().showsCelebrations())
+        assertFalse(AppPreferences(reducedMotion = true).showsCelebrations())
+        assertFalse(AppPreferences(celebrationAnimations = false).showsCelebrations())
+        assertFalse(AppPreferences(reducedMotion = true, celebrationAnimations = false).showsCelebrations())
+    }
+
+    @Test
     fun customAppPersistsButItsLinkStaysOutOfExports() {
         val store = PreferencesStore(context)
         store.save(

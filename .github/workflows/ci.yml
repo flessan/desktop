@@ -192,12 +192,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: |
-            cd apps/android
-            ./gradlew --no-daemon connectedDebugAndroidTest > ../../instrumented-output.txt 2>&1
-            status=$?
-            tail -n 200 ../../instrumented-output.txt
-            exit $status
+          script: bash scripts/android-instrumented.sh
       - name: Annotate instrumented test failures
         if: failure()
         shell: bash
@@ -208,7 +203,6 @@ jobs:
               echo "::error title=Android instrumented build failure::$(echo "$line" | sed -E 's#file:///[^ ]*/apps/android/#apps/android/#' | cut -c1-400)"
             done
           done
-          fi
           python3 - <<'PY'
           import glob
           import xml.etree.ElementTree as ET

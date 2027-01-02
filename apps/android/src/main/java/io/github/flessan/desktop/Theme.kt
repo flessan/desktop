@@ -43,10 +43,17 @@ fun String.toComposeColor(): Color = Color(("FF" + drop(1)).toLong(16))
 
 /** True when white text reads better than black on this colour, judged by WCAG contrast. */
 fun Color.isDarkBackground(): Boolean {
-    val lum = luminance()
-    val againstWhite = (1.05f) / (lum + 0.05f)
+    val lum = relativeLuminance()
+    val againstWhite = 1.05f / (lum + 0.05f)
     val againstBlack = (lum + 0.05f) / 0.05f
     return againstWhite > againstBlack
+}
+
+/** WCAG relative luminance, 0 for black to 1 for white, from the sRGB channels. */
+private fun Color.relativeLuminance(): Float {
+    fun linear(channel: Float): Float =
+        if (channel <= 0.03928f) channel / 12.92f else Math.pow(((channel + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+    return 0.2126f * linear(red) + 0.7152f * linear(green) + 0.0722f * linear(blue)
 }
 
 /** The Material scheme for a named theme: the fixed palette, with Material's base for dark or light. */

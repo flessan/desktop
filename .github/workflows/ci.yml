@@ -192,15 +192,22 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: cd apps/android && ./gradlew --no-daemon connectedDebugAndroidTest
+          script: |
+            cd apps/android
+            ./gradlew --no-daemon connectedDebugAndroidTest > ../../instrumented-output.txt 2>&1
+            status=$?
+            tail -n 200 ../../instrumented-output.txt
+            exit $status
       - name: Annotate instrumented test failures
         if: failure()
         shell: bash
         run: |
-          if [ -f android-build-output.txt ]; then
-            grep -vE '^> Task|^\s*$' android-build-output.txt | grep -E '^e: |^w: |What went wrong|Execution failed|Could not |^> |rror|Exception|FAIL' | head -60 | while IFS= read -r line; do
-              echo "::error title=Android build failure::$(echo "$line" | sed -E 's#file:///[^ ]*/apps/android/#apps/android/#' | cut -c1-400)"
+          for file in android-build-output.txt instrumented-output.txt; do
+            [ -f "$file" ] || continue
+            grep -vE '^> Task|^\s*$' "$file" | grep -E '^e: |^w: |What went wrong|Execution failed|Could not |^> |rror|Exception|FAIL' | head -60 | while IFS= read -r line; do
+              echo "::error title=Android instrumented build failure::$(echo "$line" | sed -E 's#file:///[^ ]*/apps/android/#apps/android/#' | cut -c1-400)"
             done
+          done
           fi
           python3 - <<'PY'
           import glob

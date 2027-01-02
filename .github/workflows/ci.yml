@@ -108,7 +108,9 @@ jobs:
           export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$cc_path"
           cargo check --locked --target x86_64-linux-android -p graft-android --message-format short
       - name: Build debug APK
-        run: bash scripts/android-run.sh --build-only --abi x86_64
+        shell: bash
+        run: |
+          bash scripts/android-run.sh --build-only --abi x86_64 2>&1 | tee android-build-output.txt
       - name: Run Android unit tests
         shell: bash
         run: |
@@ -118,8 +120,12 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          grep -E '^e: ' apps/android/gradle-test-output.txt | head -50 || true
-          grep -E '^e: ' apps/android/gradle-test-output.txt | sed -E 's#^e: file://[^ ]*/(apps/android/[^:]*):([0-9]+):([0-9]+) (.*)$#::error file=\1,line=\2,col=\3::\4#' | head -50 || true
+          for file in android-build-output.txt apps/android/gradle-test-output.txt; do
+            [ -f "$file" ] || continue
+            grep -E '^e: |What went wrong|FAILED|^> ' "$file" | sed -E 's#file:///[^ ]*/apps/android/#apps/android/#' | head -40 | while IFS= read -r line; do
+              echo "::error title=Android build or test failure::$line"
+            done
+          done
           python3 - <<'PY'
           import glob
           import xml.etree.ElementTree as ET

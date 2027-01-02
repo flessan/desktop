@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::model::{ExternalEditor, ExternalShell, PersistedStore, Result};
+use crate::model::{ExternalEditor, ExternalShell, GitError, PersistedStore, Result};
 
 /// Return the application data directory (e.g. `~/Library/Application Support/graft`).
 pub fn app_data_dir() -> PathBuf {
@@ -457,8 +457,130 @@ fn linux_command(name: &str) -> Option<String> {
         .map(|path| path.to_string_lossy().into_owned())
 }
 
+/// Id of the user-configured editor or shell. Its command line is parsed at launch, not stored
+/// as a single program path.
+pub const CUSTOM_APP_ID: &str = "custom";
+
+/// A command line split into its program and arguments.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommandLine {
+    pub program: String,
+    pub args: Vec<String>,
+}
+
+/// Splits a command line on whitespace. Double quotes group words, so a path with spaces can be
+/// quoted; backslashes stay literal, so Windows paths need no escaping.
+pub fn parse_command_line(input: &str) -> std::result::Result<CommandLine, String> {
+    let mut words = Vec::new();
+    let mut word: Option<String> = None;
+    let mut quoted = false;
+    for ch in input.chars() {
+        match ch {
+            '"' => {
+                quoted = !quoted;
+                if word.is_none() {
+                    word = Some(String::new());
+                }
+            }
+            c if c.is_whitespace() && !quoted => {
+                if let Some(done) = word.take() {
+                    words.push(done);
+                }
+            }
+            c => word.get_or_insert_with(String::new).push(c),
+        }
+    }
+    if quoted {
+        return Err("The command has an unmatched quotation mark.".into());
+    }
+    if let Some(done) = word {
+        words.push(done);
+    }
+    let mut words = words.into_iter();
+    let program = words
+        .next()
+        .filter(|program| !program.trim().is_empty())
+        .ok_or_else(|| "Enter the path to an app, or a command on your PATH.".to_string())?;
+    Ok(CommandLine {
+        program,
+        args: words.collect(),
+    })
+}
+
+/// Finds the file a program names: a path (with `~/` expanded), or a command on the PATH.
+pub fn resolve_program(program: &str) -> Option<PathBuf> {
+    let expanded = match program.strip_prefix("~/") {
+        Some(rest) => dirs::home_dir()?.join(rest),
+        None => PathBuf::from(program),
+    };
+    if expanded.is_absolute() || program.contains('/') || program.contains('\\') {
+        return expanded.is_file().then_some(expanded);
+    }
+    let path_var = std::env::var_os("PATH")?;
+    let suffixes: &[&str] = if cfg!(windows) {
+        &["", ".exe", ".cmd", ".bat", ".com"]
+    } else {
+        &[""]
+    };
+    std::env::split_paths(&path_var)
+        .flat_map(|dir| {
+            suffixes
+                .iter()
+                .map(move |suffix| dir.join(format!("{program}{suffix}")))
+        })
+        .find(|candidate| candidate.is_file())
+}
+
+/// Checks a command the user typed for the Custom editor or shell. Returns the file it runs, or
+/// a message that says what to fix.
+pub fn check_custom_command(input: &str) -> std::result::Result<PathBuf, String> {
+    let line = parse_command_line(input)?;
+    resolve_program(&line.program).ok_or_else(|| {
+        format!(
+            "“{}” wasn't found. Enter the full path to the app, or a command on your PATH.",
+            line.program
+        )
+    })
+}
+
+/// Runs a Custom command, with `target` appended as the last argument when given, and in `cwd`
+/// when given.
+fn spawn_custom(command: &str, target: Option<&Path>, cwd: Option<&Path>) -> Result<()> {
+    let line = parse_command_line(command).map_err(GitError::InvalidInput)?;
+    let program = resolve_program(&line.program).ok_or_else(|| {
+        GitError::InvalidInput(format!(
+            "“{}” wasn't found. Check the Custom command in Preferences › Integrations.",
+            line.program
+        ))
+    })?;
+    let is_batch_script = program
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("cmd") || ext.eq_ignore_ascii_case("bat"));
+    let mut process = if cfg!(windows) && is_batch_script {
+        let mut shell = Command::new("cmd");
+        shell.arg("/C").arg(&program);
+        shell
+    } else {
+        Command::new(&program)
+    };
+    process.args(&line.args);
+    if let Some(target) = target {
+        process.arg(target);
+    }
+    if let Some(cwd) = cwd {
+        process.current_dir(cwd);
+    }
+    process.spawn()?;
+    Ok(())
+}
+
 /// Launch a file or directory in the chosen external editor.
 pub fn open_in_editor(editor: &ExternalEditor, target: &Path) -> Result<()> {
+    if editor.id == CUSTOM_APP_ID {
+        return spawn_custom(&editor.command, Some(target), None);
+    }
+
     #[cfg(target_os = "windows")]
     {
         let command = editor.command.to_ascii_lowercase();
@@ -478,6 +600,10 @@ pub fn open_in_editor(editor: &ExternalEditor, target: &Path) -> Result<()> {
 
 /// Open a terminal window at `repo_path` in the chosen external shell.
 pub fn open_in_shell(shell: &ExternalShell, repo_path: &Path) -> Result<()> {
+    if shell.id == CUSTOM_APP_ID {
+        return spawn_custom(&shell.command, None, Some(repo_path));
+    }
+
     #[cfg(target_os = "windows")]
     {
         open_in_shell_windows(shell, repo_path)
@@ -591,5 +717,35 @@ pub fn reveal_in_file_manager(target: &Path) -> Result<()> {
         };
         Command::new("xdg-open").arg(dir).spawn()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CommandLine, parse_command_line};
+
+    #[test]
+    fn splits_program_and_arguments() {
+        assert_eq!(
+            parse_command_line("code --reuse-window").unwrap(),
+            CommandLine {
+                program: "code".into(),
+                args: vec!["--reuse-window".into()],
+            }
+        );
+    }
+
+    #[test]
+    fn quotes_keep_spaces_and_backslashes_literal() {
+        let line = parse_command_line(r#""C:\Program Files\Editor\editor.exe" -n"#).unwrap();
+        assert_eq!(line.program, r"C:\Program Files\Editor\editor.exe");
+        assert_eq!(line.args, vec!["-n".to_string()]);
+    }
+
+    #[test]
+    fn rejects_empty_and_unmatched_input() {
+        assert!(parse_command_line("   ").is_err());
+        assert!(parse_command_line("\"unclosed path").is_err());
+        assert!(parse_command_line("\"\" arg").is_err());
     }
 }

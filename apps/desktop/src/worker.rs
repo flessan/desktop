@@ -78,6 +78,9 @@ pub fn apply_event(s: &mut AppState, ev: BgEvent, tx: &mut Tx) -> bool {
             s.store = store;
             s.editors = editors;
             s.shells = shells;
+            s.sync_custom_apps();
+            s.load_theme_draft();
+            s.load_integration_drafts();
             tx.instant();
             if s.store.accounts.is_empty() {
                 s.send_bg(BgCommand::DiscoverGitHubAccount);

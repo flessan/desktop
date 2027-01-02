@@ -645,13 +645,91 @@ pub enum ImageDiffMode {
     Difference,
 }
 
-/// App theme preference.
+/// App theme preference. Dark, Light and System keep Rune's own palette; the rest are fixed
+/// palettes of [`ThemeColors`], and Custom is the user's own.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ThemePreference {
     #[default]
     Dark,
     Light,
     System,
+    Nord,
+    Dracula,
+    SolarizedDark,
+    SolarizedLight,
+    GruvboxDark,
+    HighContrast,
+    /// The colours the user chose in the theme builder (`AppPrefs::custom_theme`).
+    Custom,
+}
+
+impl ThemePreference {
+    /// The colours of a named theme, or the user's palette for Custom. `None` for the base modes.
+    pub fn colors(self, custom: &ThemeColors) -> Option<ThemeColors> {
+        let (background, surface, text, primary, accent) = match self {
+            Self::Dark | Self::Light | Self::System => return None,
+            // A Custom palette with a bad token falls back to the default, rather than rendering black.
+            Self::Custom if custom.is_valid() => return Some(custom.clone()),
+            Self::Custom => return Some(ThemeColors::default()),
+            Self::Nord => ("#2E3440", "#3B4252", "#ECEFF4", "#5E81AC", "#88C0D0"),
+            Self::Dracula => ("#282A36", "#44475A", "#F8F8F2", "#BD93F9", "#8BE9FD"),
+            Self::SolarizedDark => ("#002B36", "#073642", "#93A1A1", "#268BD2", "#2AA198"),
+            Self::SolarizedLight => ("#FDF6E3", "#EEE8D5", "#586E75", "#268BD2", "#2AA198"),
+            Self::GruvboxDark => ("#282828", "#3C3836", "#EBDBB2", "#D79921", "#83A598"),
+            Self::HighContrast => ("#000000", "#111111", "#FFFFFF", "#FFD400", "#00E5FF"),
+        };
+        Some(ThemeColors {
+            background: background.into(),
+            surface: surface.into(),
+            text: text.into(),
+            primary: primary.into(),
+            accent: accent.into(),
+        })
+    }
+}
+
+/// The five colour tokens that define a theme, each as a `#RRGGBB` hex string.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ThemeColors {
+    pub background: String,
+    pub surface: String,
+    pub text: String,
+    /// Buttons and selected rows.
+    pub primary: String,
+    /// Links, focus rings and highlights.
+    pub accent: String,
+}
+
+impl ThemeColors {
+    /// True when every token is a `#RRGGBB` colour.
+    pub fn is_valid(&self) -> bool {
+        [
+            &self.background,
+            &self.surface,
+            &self.text,
+            &self.primary,
+            &self.accent,
+        ]
+        .iter()
+        .all(|value| is_hex_color(value))
+    }
+}
+
+impl Default for ThemeColors {
+    fn default() -> Self {
+        Self {
+            background: "#111518".into(),
+            surface: "#191E22".into(),
+            text: "#F2F4F6".into(),
+            primary: "#356AE6".into(),
+            accent: "#5B9BFF".into(),
+        }
+    }
+}
+
+/// True for a `#RRGGBB` colour, the only form the theme builder stores.
+pub fn is_hex_color(value: &str) -> bool {
+    value.len() == 7 && value.starts_with('#') && value[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// Detected external editor on the host OS.
@@ -706,6 +784,15 @@ pub struct AppPrefs {
     pub background_fetch_interval_secs: u64,
     pub selected_editor_id: String,
     pub selected_shell_id: String,
+    /// Command line for the Custom editor: a path, or a command on the PATH, then any arguments.
+    #[serde(default)]
+    pub custom_editor_command: String,
+    /// Command line for the Custom shell, run in the repository's folder.
+    #[serde(default)]
+    pub custom_shell_command: String,
+    /// Colours used by the Custom theme.
+    #[serde(default)]
+    pub custom_theme: ThemeColors,
     pub default_branch_name: String,
     pub git_user_name: String,
     pub git_user_email: String,
@@ -741,6 +828,9 @@ impl Default for AppPrefs {
             background_fetch_interval_secs: 300,
             selected_editor_id: "cursor".into(),
             selected_shell_id: "terminal".into(),
+            custom_editor_command: String::new(),
+            custom_shell_command: String::new(),
+            custom_theme: ThemeColors::default(),
             default_branch_name: "main".into(),
             git_user_name: String::new(),
             git_user_email: String::new(),
@@ -877,5 +967,74 @@ mod tests {
         };
         assert_eq!(root.file_name(), "README.md");
         assert_eq!(root.dir_name(), None);
+    }
+
+    #[test]
+    fn named_themes_have_palettes_and_base_modes_do_not() {
+        let custom = ThemeColors::default();
+        assert_eq!(ThemePreference::Dark.colors(&custom), None);
+        assert_eq!(ThemePreference::Light.colors(&custom), None);
+        assert_eq!(ThemePreference::System.colors(&custom), None);
+        for theme in [
+            ThemePreference::Nord,
+            ThemePreference::Dracula,
+            ThemePreference::SolarizedDark,
+            ThemePreference::SolarizedLight,
+            ThemePreference::GruvboxDark,
+            ThemePreference::HighContrast,
+        ] {
+            let colors = theme.colors(&custom).expect("named themes have colours");
+            assert!(colors.is_valid(), "{theme:?} has an invalid token");
+        }
+    }
+
+    #[test]
+    fn custom_theme_uses_saved_colours_or_falls_back_when_invalid() {
+        let saved = ThemeColors {
+            background: "#102030".into(),
+            surface: "#203040".into(),
+            text: "#EEEEEE".into(),
+            primary: "#336699".into(),
+            accent: "#FF8800".into(),
+        };
+        assert_eq!(ThemePreference::Custom.colors(&saved), Some(saved.clone()));
+
+        let broken = ThemeColors {
+            text: "not a colour".into(),
+            ..saved
+        };
+        assert!(!broken.is_valid());
+        assert_eq!(
+            ThemePreference::Custom.colors(&broken),
+            Some(ThemeColors::default())
+        );
+    }
+
+    #[test]
+    fn hex_colour_check_accepts_only_rrggbb() {
+        assert!(is_hex_color("#1E2A38"));
+        assert!(is_hex_color("#abcdef"));
+        assert!(!is_hex_color("1E2A38"));
+        assert!(!is_hex_color("#1E2A3"));
+        assert!(!is_hex_color("#1E2A3G"));
+        assert!(!is_hex_color("#1E2A380"));
+        assert!(!is_hex_color("#fff"));
+    }
+
+    #[test]
+    fn custom_app_commands_default_empty_and_old_prefs_still_load() {
+        let defaults = AppPrefs::default();
+        assert!(defaults.custom_editor_command.is_empty());
+        assert!(defaults.custom_shell_command.is_empty());
+        assert_eq!(defaults.custom_theme, ThemeColors::default());
+
+        // Preferences saved before these fields existed must still parse.
+        let mut value = serde_json::to_value(&defaults).expect("serialise prefs");
+        let object = value.as_object_mut().expect("prefs are an object");
+        object.remove("custom_editor_command");
+        object.remove("custom_shell_command");
+        object.remove("custom_theme");
+        let parsed: AppPrefs = serde_json::from_value(value).expect("old prefs parse");
+        assert_eq!(parsed, defaults);
     }
 }

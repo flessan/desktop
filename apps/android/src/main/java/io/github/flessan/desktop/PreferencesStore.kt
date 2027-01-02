@@ -36,6 +36,9 @@ class PreferencesStore(context: Context) {
             language = readEnum(p.getString("language", AppLanguage.ENGLISH.name), AppLanguage::valueOf, AppLanguage.ENGLISH),
             operationNotifications = p.getBoolean("operationNotifications", true),
             hapticFeedback = p.getBoolean("hapticFeedback", true),
+            customTheme = loadCustomTheme(p),
+            customAppPackage = p.getString("customAppPackage", "") ?: "",
+            customAppLink = p.getString("customAppLink", "") ?: "",
         ).validated()
     }
 
@@ -67,6 +70,13 @@ class PreferencesStore(context: Context) {
             .putString("language", v.language.name)
             .putBoolean("operationNotifications", v.operationNotifications)
             .putBoolean("hapticFeedback", v.hapticFeedback)
+            .putString("customBackground", v.customTheme.background)
+            .putString("customSurface", v.customTheme.surface)
+            .putString("customText", v.customTheme.text)
+            .putString("customPrimary", v.customTheme.primary)
+            .putString("customAccent", v.customTheme.accent)
+            .putString("customAppPackage", v.customAppPackage)
+            .putString("customAppLink", v.customAppLink)
             .putInt("version", AppPreferences.CURRENT_VERSION)
         if (!changed.commit()) error("Could not save preferences")
     }
@@ -105,6 +115,8 @@ class PreferencesStore(context: Context) {
             .put("language", v.language.name)
             .put("operationNotifications", v.operationNotifications)
             .put("hapticFeedback", v.hapticFeedback)
+            .put("customTheme", themeToJson(v.customTheme))
+            .put("customAppPackage", v.customAppPackage)
             .toString(2)
     }
 
@@ -119,6 +131,20 @@ class PreferencesStore(context: Context) {
             fun boolean(key: String, fallback: Boolean) = if (objectValue.has(key)) objectValue.getBoolean(key) else fallback
             fun int(key: String, fallback: Int) = if (objectValue.has(key)) objectValue.getInt(key) else fallback
             fun float(key: String, fallback: Float) = if (objectValue.has(key)) objectValue.getDouble(key).toFloat() else fallback
+            val themeJson = objectValue.optJSONObject("customTheme")
+            val customTheme = if (themeJson == null) {
+                current.customTheme
+            } else {
+                val imported = ThemeColors(
+                    background = themeJson.optString("background", current.customTheme.background),
+                    surface = themeJson.optString("surface", current.customTheme.surface),
+                    text = themeJson.optString("text", current.customTheme.text),
+                    primary = themeJson.optString("primary", current.customTheme.primary),
+                    accent = themeJson.optString("accent", current.customTheme.accent),
+                )
+                require(imported.isValid()) { "Custom theme colours must be #RRGGBB" }
+                imported
+            }
             save(current.copy(
                 themeMode = readEnum(string("themeMode", current.themeMode.name), ThemeMode::valueOf, current.themeMode),
                 dynamicColor = boolean("dynamicColor", current.dynamicColor),
@@ -145,11 +171,32 @@ class PreferencesStore(context: Context) {
                 language = readEnum(string("language", current.language.name), AppLanguage::valueOf, current.language),
                 operationNotifications = boolean("operationNotifications", current.operationNotifications),
                 hapticFeedback = boolean("hapticFeedback", current.hapticFeedback),
+                customTheme = customTheme,
+                customAppPackage = string("customAppPackage", current.customAppPackage),
+                // customAppLink is never imported: exports omit it, so an imported file cannot set a link.
             ))
         } catch (error: JSONException) {
             throw IllegalArgumentException("Invalid preferences JSON", error)
         }
     }
+
+    private fun loadCustomTheme(p: android.content.SharedPreferences): ThemeColors {
+        val defaults = ThemeColors()
+        return ThemeColors(
+            background = p.getString("customBackground", defaults.background) ?: defaults.background,
+            surface = p.getString("customSurface", defaults.surface) ?: defaults.surface,
+            text = p.getString("customText", defaults.text) ?: defaults.text,
+            primary = p.getString("customPrimary", defaults.primary) ?: defaults.primary,
+            accent = p.getString("customAccent", defaults.accent) ?: defaults.accent,
+        )
+    }
+
+    private fun themeToJson(colors: ThemeColors): JSONObject = JSONObject()
+        .put("background", colors.background)
+        .put("surface", colors.surface)
+        .put("text", colors.text)
+        .put("primary", colors.primary)
+        .put("accent", colors.accent)
 
     private fun <T> readEnum(value: String?, parser: (String) -> T, fallback: T): T =
         try { value?.let(parser) ?: fallback } catch (_: IllegalArgumentException) { fallback }

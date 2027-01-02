@@ -1,10 +1,13 @@
 package io.github.flessan.desktop
 
 import android.content.Context
+import android.content.Intent
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -138,6 +141,119 @@ class PreferencesAndMigrationTest {
         assertEquals(ThemeMode.DARK, preferences.load().themeMode)
         assertTrue(legacy.isFile)
         assertTrue(File(context.filesDir, "legacy-migration-complete").isFile)
+    }
+
+    @Test
+    fun themeModesAndCustomPaletteRoundTrip() {
+        val store = PreferencesStore(context)
+        store.save(AppPreferences(themeMode = ThemeMode.NORD))
+        assertEquals(ThemeMode.NORD, store.load().themeMode)
+
+        val custom = ThemeColors("#102030", "#203040", "#EEEEEE", "#336699", "#FF8800")
+        store.save(AppPreferences(themeMode = ThemeMode.CUSTOM, customTheme = custom))
+        val loaded = store.load()
+        assertEquals(ThemeMode.CUSTOM, loaded.themeMode)
+        assertEquals(custom, loaded.customTheme)
+    }
+
+    @Test
+    fun customAppPersistsButItsLinkStaysOutOfExports() {
+        val store = PreferencesStore(context)
+        store.save(
+            AppPreferences(
+                customAppPackage = "com.example.editor",
+                customAppLink = "vscode://file?token=do-not-export",
+            ),
+        )
+        assertEquals("vscode://file?token=do-not-export", store.load().customAppLink)
+        assertEquals("com.example.editor", store.load().customAppPackage)
+
+        val exported = store.exportJson()
+        val json = JSONObject(exported)
+        assertEquals("com.example.editor", json.getString("customAppPackage"))
+        assertFalse(json.has("customAppLink"))
+        assertFalse(exported.contains("do-not-export"))
+    }
+
+    @Test
+    fun importRejectsInvalidCustomThemeAndKeepsTheSavedPalette() {
+        val store = PreferencesStore(context)
+        val custom = ThemeColors("#102030", "#203040", "#EEEEEE", "#336699", "#FF8800")
+        store.save(AppPreferences(customTheme = custom))
+
+        val bad = JSONObject(store.exportJson())
+            .put("customTheme", JSONObject().put("background", "not-a-colour"))
+            .toString()
+        try {
+            store.importJson(bad)
+            throw AssertionError("A custom theme with an invalid colour must be rejected")
+        } catch (_: IllegalArgumentException) {
+            // Expected: the message tells the user what to fix.
+        }
+        assertEquals(custom, store.load().customTheme)
+    }
+
+    @Test
+    fun storedInvalidCustomColourFallsBackToDefaultPalette() {
+        val store = PreferencesStore(context)
+        context.getSharedPreferences("flessan.preferences.v2", Context.MODE_PRIVATE)
+            .edit()
+            .putString("customPrimary", "oops")
+            .commit()
+        assertEquals(ThemeColors(), store.load().customTheme)
+    }
+
+    @Test
+    fun customThemeIsTheLastModeAndEveryNamedPaletteIsValid() {
+        assertEquals(ThemeMode.CUSTOM, ThemeMode.entries.last())
+        ThemeMode.entries.forEach { mode ->
+            mode.colors(ThemeColors())?.let { palette ->
+                assertTrue("$mode has an invalid token", palette.isValid())
+            }
+        }
+        assertNull(ThemeMode.SYSTEM.colors(ThemeColors()))
+    }
+
+    @Test
+    fun darkAndLightFollowThePaletteBackground() {
+        assertTrue(AppPreferences(themeMode = ThemeMode.NORD).isDarkTheme(systemDark = false))
+        assertTrue(AppPreferences(themeMode = ThemeMode.HIGH_CONTRAST).isDarkTheme(systemDark = false))
+        assertFalse(AppPreferences(themeMode = ThemeMode.SOLARIZED_LIGHT).isDarkTheme(systemDark = true))
+        assertTrue(AppPreferences(themeMode = ThemeMode.SYSTEM).isDarkTheme(systemDark = true))
+        assertFalse(AppPreferences(themeMode = ThemeMode.LIGHT).isDarkTheme(systemDark = true))
+    }
+
+    @Test
+    fun customAppValidationRejectsBadPackagesAndLinks() {
+        assertNull(CustomApp.packageError(""))
+        assertNull(CustomApp.packageError("com.example.editor"))
+        assertNotNull(CustomApp.packageError("not a package"))
+        assertNotNull(CustomApp.packageError("nodots"))
+
+        assertNull(CustomApp.linkError("vscode://file"))
+        assertNull(CustomApp.linkError("https://example.com/repo"))
+        assertNull(CustomApp.linkError("intent:#Intent;scheme=vscode;end"))
+        assertNotNull(CustomApp.linkError(""))
+        assertNotNull(CustomApp.linkError("no scheme here"))
+    }
+
+    @Test
+    fun customAppLaunchRefusesInvalidInputBeforeOpeningAnything() {
+        assertNotNull(CustomApp.launch(context, "", ""))
+        val badPackage = CustomApp.packageError("bad package")
+        assertNotNull(badPackage)
+        assertEquals(badPackage, CustomApp.launch(context, "vscode://file", "bad package"))
+    }
+
+    @Test
+    fun customAppIntentTargetsThePackageWhenSet() {
+        val pinned = CustomApp.intentFor("vscode://file", "com.example.editor")
+        assertEquals(Intent.ACTION_VIEW, pinned.action)
+        assertEquals("com.example.editor", pinned.getPackage())
+        assertEquals("vscode", pinned.data?.scheme)
+
+        val open = CustomApp.intentFor("https://example.com", "")
+        assertNull(open.getPackage())
     }
 
     private class FakeTokenStore : TokenStore {

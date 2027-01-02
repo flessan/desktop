@@ -65,7 +65,9 @@ jobs:
         if: failure()
         shell: bash
         run: |
-          sed -nE 's#^([^:]+):([0-9]+):([0-9]+): (error|warning): (.*)$#::\4 file=\1,line=\2,col=\3::\5#p' clippy-output.txt | head -100
+          grep -E 'error|warning|-->' clippy-output.txt | head -100 | while IFS= read -r line; do
+            echo "::error title=Clippy::$(echo "$line" | cut -c1-400)"
+          done
 
   android:
     runs-on: ubuntu-latest
@@ -175,7 +177,7 @@ jobs:
       - name: Build debug APK with the x86_64 native library
         shell: bash
         run: |
-          bash scripts/android-run.sh --build-only --abi x86_64
+          bash scripts/android-run.sh --build-only --abi x86_64 2>&1 | tee android-build-output.txt
       - name: Enable KVM for the emulator
         shell: bash
         run: |
@@ -195,6 +197,11 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          if [ -f android-build-output.txt ]; then
+            grep -vE '^> Task|^\s*$' android-build-output.txt | grep -E '^e: |^w: |What went wrong|Execution failed|Could not |^> |rror|Exception|FAIL' | head -60 | while IFS= read -r line; do
+              echo "::error title=Android build failure::$(echo "$line" | sed -E 's#file:///[^ ]*/apps/android/#apps/android/#' | cut -c1-400)"
+            done
+          fi
           python3 - <<'PY'
           import glob
           import xml.etree.ElementTree as ET

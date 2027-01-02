@@ -1059,8 +1059,10 @@ mod tests {
         let parsed: AppPrefs = serde_json::from_value(value).expect("old prefs parse");
         assert!(parsed.celebration_animations);
 
-        let mut off = AppPrefs::default();
-        off.celebration_animations = false;
+        let off = AppPrefs {
+            celebration_animations: false,
+            ..AppPrefs::default()
+        };
         let json = serde_json::to_string(&off).expect("serialise prefs");
         let back: AppPrefs = serde_json::from_str(&json).expect("parse prefs");
         assert!(!back.celebration_animations);

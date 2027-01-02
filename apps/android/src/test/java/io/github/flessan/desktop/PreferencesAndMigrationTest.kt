@@ -157,6 +157,21 @@ class PreferencesAndMigrationTest {
     }
 
     @Test
+    fun celebrationAnimationsDefaultsOnAndSurvivesExportAndImport() {
+        val store = PreferencesStore(context)
+        assertTrue(store.load().celebrationAnimations)
+
+        store.save(AppPreferences(celebrationAnimations = false))
+        assertFalse(store.load().celebrationAnimations)
+
+        val exported = store.exportJson()
+        assertTrue(JSONObject(exported).getBoolean("celebrationAnimations") == false)
+        store.save(AppPreferences(celebrationAnimations = true))
+        store.importJson(exported)
+        assertFalse(store.load().celebrationAnimations)
+    }
+
+    @Test
     fun customAppPersistsButItsLinkStaysOutOfExports() {
         val store = PreferencesStore(context)
         store.save(

@@ -36,6 +36,7 @@ class PreferencesStore(context: Context) {
             language = readEnum(p.getString("language", AppLanguage.ENGLISH.name), AppLanguage::valueOf, AppLanguage.ENGLISH),
             operationNotifications = p.getBoolean("operationNotifications", true),
             hapticFeedback = p.getBoolean("hapticFeedback", true),
+            celebrationAnimations = p.getBoolean("celebrationAnimations", true),
             customTheme = loadCustomTheme(p),
             customAppPackage = p.getString("customAppPackage", "") ?: "",
             customAppLink = p.getString("customAppLink", "") ?: "",
@@ -70,6 +71,7 @@ class PreferencesStore(context: Context) {
             .putString("language", v.language.name)
             .putBoolean("operationNotifications", v.operationNotifications)
             .putBoolean("hapticFeedback", v.hapticFeedback)
+            .putBoolean("celebrationAnimations", v.celebrationAnimations)
             .putString("customBackground", v.customTheme.background)
             .putString("customSurface", v.customTheme.surface)
             .putString("customText", v.customTheme.text)
@@ -115,6 +117,7 @@ class PreferencesStore(context: Context) {
             .put("language", v.language.name)
             .put("operationNotifications", v.operationNotifications)
             .put("hapticFeedback", v.hapticFeedback)
+            .put("celebrationAnimations", v.celebrationAnimations)
             .put("customTheme", themeToJson(v.customTheme))
             .put("customAppPackage", v.customAppPackage)
             .toString(2)
@@ -171,6 +174,7 @@ class PreferencesStore(context: Context) {
                 language = readEnum(string("language", current.language.name), AppLanguage::valueOf, current.language),
                 operationNotifications = boolean("operationNotifications", current.operationNotifications),
                 hapticFeedback = boolean("hapticFeedback", current.hapticFeedback),
+                celebrationAnimations = boolean("celebrationAnimations", current.celebrationAnimations),
                 customTheme = customTheme,
                 customAppPackage = string("customAppPackage", current.customAppPackage),
                 // customAppLink is never imported: exports omit it, so an imported file cannot set a link.

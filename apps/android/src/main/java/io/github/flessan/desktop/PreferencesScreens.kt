@@ -78,7 +78,7 @@ fun PreferencesScreen(
         )
         MessageCard(state.message, state.error, viewModel::clearMessage)
 
-        if (matches("appearance", "theme", "color", "density", "text", "motion", "contrast", "custom", "nord", "dracula", "solarized", "gruvbox")) {
+        if (matches("appearance", "theme", "color", "density", "text", "motion", "contrast", "custom", "nord", "dracula", "solarized", "gruvbox", "celebration", "confetti")) {
             SectionTitle("Appearance")
             if (matches("theme", "system", "light", "dark", "nord", "dracula", "solarized", "gruvbox", "contrast", "custom", "color", "colour", "background", "surface", "text", "primary", "accent")) {
                 Text("Theme", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 8.dp))
@@ -136,6 +136,13 @@ fun PreferencesScreen(
             }
             if (matches("high contrast")) SettingsRow("High contrast", "Stronger text and accent contrast") {
                 Switch(checked = preferences.highContrast, onCheckedChange = { newValue -> viewModel.updatePreferences { value -> value.copy(highContrast = newValue) } })
+            }
+            if (matches("celebration", "confetti", "animation")) SettingsRow("Celebration animations", "Confetti after a successful commit or push") {
+                Switch(
+                    checked = preferences.celebrationAnimations,
+                    onCheckedChange = { newValue -> viewModel.updatePreferences { value -> value.copy(celebrationAnimations = newValue) } },
+                    modifier = Modifier.testTag("celebration-switch"),
+                )
             }
         }
 

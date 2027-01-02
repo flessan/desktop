@@ -793,6 +793,9 @@ pub struct AppPrefs {
     /// Colours used by the Custom theme.
     #[serde(default)]
     pub custom_theme: ThemeColors,
+    /// Confetti after a successful commit or push. On by default, including for older preference files.
+    #[serde(default = "default_celebration_animations")]
+    pub celebration_animations: bool,
     pub default_branch_name: String,
     pub git_user_name: String,
     pub git_user_email: String,
@@ -800,6 +803,10 @@ pub struct AppPrefs {
     pub sidebar_width: u32,
     pub commit_files_width: u32,
     pub repo_prefs: BTreeMap<String, RepoUiPrefs>,
+}
+
+fn default_celebration_animations() -> bool {
+    true
 }
 
 impl Default for AppPrefs {
@@ -831,6 +838,7 @@ impl Default for AppPrefs {
             custom_editor_command: String::new(),
             custom_shell_command: String::new(),
             custom_theme: ThemeColors::default(),
+            celebration_animations: true,
             default_branch_name: "main".into(),
             git_user_name: String::new(),
             git_user_email: String::new(),
@@ -1036,5 +1044,25 @@ mod tests {
         object.remove("custom_theme");
         let parsed: AppPrefs = serde_json::from_value(value).expect("old prefs parse");
         assert_eq!(parsed, defaults);
+    }
+
+    #[test]
+    fn celebration_animations_default_on_and_a_saved_choice_round_trips() {
+        assert!(AppPrefs::default().celebration_animations);
+
+        // Preference files saved before this option existed keep the confetti on.
+        let mut value = serde_json::to_value(AppPrefs::default()).expect("serialise prefs");
+        value
+            .as_object_mut()
+            .expect("prefs are an object")
+            .remove("celebration_animations");
+        let parsed: AppPrefs = serde_json::from_value(value).expect("old prefs parse");
+        assert!(parsed.celebration_animations);
+
+        let mut off = AppPrefs::default();
+        off.celebration_animations = false;
+        let json = serde_json::to_string(&off).expect("serialise prefs");
+        let back: AppPrefs = serde_json::from_str(&json).expect("parse prefs");
+        assert!(!back.celebration_animations);
     }
 }

@@ -1166,8 +1166,11 @@ impl AppState {
         }
     }
 
-    /// Starts the confetti burst for a successful commit or push.
+    /// Starts the confetti burst for a successful commit or push, unless the user has turned it off.
     pub fn celebrate(&mut self) {
+        if !self.store.prefs.celebration_animations {
+            return;
+        }
         self.celebration = Some(crate::celebration::Celebration {
             started_at: self.clock_secs,
             seed: (self.clock_secs * 1000.0) as u32 ^ (self.next_toast_id as u32),

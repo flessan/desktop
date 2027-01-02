@@ -253,6 +253,10 @@ fun FlessanApp(
                 }
             }
         }
+        CelebrationOverlay(
+            trigger = state.celebrations,
+            enabled = state.preferences.celebrationAnimations,
+        )
     }
 }
 

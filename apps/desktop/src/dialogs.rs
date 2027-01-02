@@ -3578,6 +3578,21 @@ fn preferences(s: &AppState, t: &GitTheme, tab: SettingsTab) -> El {
                 ))
                 .child(h_divider_keyed(t, "prefs-theme-divider"))
                 .child(theme_builder(t, s))
+                .child(h_divider_keyed(t, "prefs-celebration-divider"))
+                .child(checkbox_row(
+                    t,
+                    "prefs-celebration",
+                    "Celebration animations",
+                    s.store.prefs.celebration_animations,
+                    |s: &mut AppState| {
+                        s.store.prefs.celebration_animations = !s.store.prefs.celebration_animations;
+                        s.save_prefs();
+                    },
+                ))
+                .child(hint_text(
+                    t,
+                    "Confetti after a successful commit or push. Turn it off for a quieter interface.",
+                ))
         }
         SettingsTab::Prompts => col()
             .w_full()

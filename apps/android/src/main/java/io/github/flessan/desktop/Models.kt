@@ -184,6 +184,8 @@ data class AppPreferences(
     val language: AppLanguage = AppLanguage.ENGLISH,
     val operationNotifications: Boolean = true,
     val hapticFeedback: Boolean = true,
+    /** Confetti after a successful commit or push. On by default; users can turn it off. */
+    val celebrationAnimations: Boolean = true,
     val customTheme: ThemeColors = ThemeColors(),
     /** Optional package to open [customAppLink] with. Blank means any app that handles the link. */
     val customAppPackage: String = "",
@@ -227,4 +229,6 @@ data class UiState(
     val operationInProgress: Boolean = false,
     val message: String? = null,
     val error: String? = null,
+    /** Increments on each successful commit or push. The confetti overlay plays when it changes. */
+    val celebrations: Int = 0,
 )

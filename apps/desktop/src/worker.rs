@@ -10,6 +10,7 @@ use git_core::*;
 use notify::{EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use rune::{Tx, Waker};
 
+use crate::celebration;
 use crate::state::{AppState, Banner, BgCommand, BgEvent, Foldout, RepoRefreshExtras};
 
 /// Quiet period a burst of filesystem changes must reach before the UI is told to refresh.
@@ -60,6 +61,7 @@ pub fn drain_events(s: &mut AppState, t: f64, tx: &mut Tx) -> bool {
     for event in events {
         changed |= apply_event(s, event, tx);
     }
+    changed |= celebration::tick(s, t, tx);
     changed
 }
 
@@ -237,6 +239,7 @@ pub fn apply_event(s: &mut AppState, ev: BgEvent, tx: &mut Tx) -> bool {
             s.commit_summary.clear();
             s.commit_description.clear();
             s.amend_mode = false;
+            s.celebrate();
             true
         }
         BgEvent::Progress(progress) => {
@@ -315,6 +318,9 @@ pub fn apply_event(s: &mut AppState, ev: BgEvent, tx: &mut Tx) -> bool {
             if !message.is_empty() {
                 s.push_toast(message.clone(), false);
                 tx.animated();
+            }
+            if message == PUSH_SUCCEEDED {
+                s.celebrate();
             }
             if matches!(s.banner, Banner::PushRejected { .. })
                 && (message == PUSH_SUCCEEDED || message == PULL_SUCCEEDED)

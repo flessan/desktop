@@ -872,6 +872,8 @@ pub struct AppState {
     pub progress: Option<GitProgress>,
     pub toasts: Vec<ToastNotice>,
     pub next_toast_id: u64,
+    /// The confetti burst playing after a successful commit or push, if any.
+    pub celebration: Option<crate::celebration::Celebration>,
     pub clock_secs: f64,
     pub last_auto_fetch_secs: f64,
     pub sidebar_width: f32,
@@ -984,6 +986,7 @@ impl AppState {
             progress: None,
             toasts: Vec::new(),
             next_toast_id: 1,
+            celebration: None,
             clock_secs: 0.0,
             last_auto_fetch_secs: 0.0,
             sidebar_width,
@@ -1077,6 +1080,14 @@ impl AppState {
         if self.toasts.len() > 4 {
             self.toasts.remove(0);
         }
+    }
+
+    /// Starts the confetti burst for a successful commit or push.
+    pub fn celebrate(&mut self) {
+        self.celebration = Some(crate::celebration::Celebration {
+            started_at: self.clock_secs,
+            seed: (self.clock_secs * 1000.0) as u32 ^ (self.next_toast_id as u32),
+        });
     }
 
     pub fn save_prefs(&self) {
@@ -1391,6 +1402,7 @@ impl AppState {
             self.commit_description.clear();
             self.amend_mode = false;
             self.push_toast("Committed changes", false);
+            self.celebrate();
             return;
         }
         self.send_bg(BgCommand::CreateCommit { repo_path, req });

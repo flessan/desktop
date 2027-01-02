@@ -167,7 +167,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun commit(path: String, message: String, authorName: String, authorEmail: String) =
-        mutateAndRefresh(path, "Commit created") {
+        mutateAndRefresh(path, "Commit created", celebrates = true) {
             git.commit(File(path), message, authorName, authorEmail)
         }
 
@@ -199,7 +199,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         git.pull(File(path), strategy)
     }
 
-    fun push(path: String, pushTags: Boolean) = mutateAndRefresh(path, "Push complete") {
+    fun push(path: String, pushTags: Boolean) = mutateAndRefresh(path, "Push complete", celebrates = true) {
         git.push(File(path), pushTags)
     }
 
@@ -411,6 +411,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun <T> mutateAndRefresh(
         path: String,
         successMessage: String,
+        celebrates: Boolean = false,
         action: suspend () -> T,
     ) {
         _uiState.update { it.copy(operationInProgress = true, error = null, message = null) }
@@ -418,10 +419,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 withContext(Dispatchers.IO) { withRepositoryLock(path) { action() } }
                 val snapshot = git.snapshot(File(path))
+                val bump = if (celebrates) 1 else 0
                 _uiState.update { state ->
                     if (state.selectedRepository?.path == path) {
-                        state.copy(snapshot = snapshot, selectedRepository = snapshot.repository, message = successMessage)
-                    } else state.copy(message = successMessage)
+                        state.copy(
+                            snapshot = snapshot,
+                            selectedRepository = snapshot.repository,
+                            message = successMessage,
+                            celebrations = state.celebrations + bump,
+                        )
+                    } else state.copy(message = successMessage, celebrations = state.celebrations + bump)
                 }
                 refreshRepositoriesInternal()
                 if (_uiState.value.preferences.operationNotifications) {

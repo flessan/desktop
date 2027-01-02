@@ -859,6 +859,15 @@ pub struct AppState {
     pub modal_field_2: TextEdit,
     pub modal_field_3: TextEdit,
     pub modal_textarea: TextEdit,
+    /// Drafts of the Integrations tab's Custom editor and shell command lines, until saved.
+    pub custom_editor_draft: TextEdit,
+    pub custom_shell_draft: TextEdit,
+    /// Drafts of the Custom theme builder's five colour tokens, until saved.
+    pub theme_background: TextEdit,
+    pub theme_surface: TextEdit,
+    pub theme_text: TextEdit,
+    pub theme_primary: TextEdit,
+    pub theme_accent: TextEdit,
     pub lfs_pattern_input: TextEdit,
     pub merge_preview: Option<MergeTreePreview>,
 
@@ -872,6 +881,8 @@ pub struct AppState {
     pub progress: Option<GitProgress>,
     pub toasts: Vec<ToastNotice>,
     pub next_toast_id: u64,
+    /// The confetti burst playing after a successful commit or push, if any.
+    pub celebration: Option<crate::celebration::Celebration>,
     pub clock_secs: f64,
     pub last_auto_fetch_secs: f64,
     pub sidebar_width: f32,
@@ -973,6 +984,13 @@ impl AppState {
             modal_field_2: TextEdit::new(""),
             modal_field_3: TextEdit::new(""),
             modal_textarea: TextEdit::new(""),
+            custom_editor_draft: TextEdit::new(""),
+            custom_shell_draft: TextEdit::new(""),
+            theme_background: TextEdit::new(""),
+            theme_surface: TextEdit::new(""),
+            theme_text: TextEdit::new(""),
+            theme_primary: TextEdit::new(""),
+            theme_accent: TextEdit::new(""),
             lfs_pattern_input: TextEdit::new(""),
             merge_preview: None,
             foldout: Foldout::None,
@@ -984,6 +1002,7 @@ impl AppState {
             progress: None,
             toasts: Vec::new(),
             next_toast_id: 1,
+            celebration: None,
             clock_secs: 0.0,
             last_auto_fetch_secs: 0.0,
             sidebar_width,
@@ -1004,11 +1023,79 @@ impl AppState {
             ThemePreference::Dark => true,
             ThemePreference::Light => false,
             ThemePreference::System => self.system_dark,
+            _ => self
+                .theme_colors()
+                .is_some_and(|colors| crate::theme::is_dark_hex(&colors.background)),
         }
     }
 
+    /// The five colour tokens of the selected named or Custom theme; `None` for Dark, Light and System.
+    pub fn theme_colors(&self) -> Option<ThemeColors> {
+        self.store
+            .prefs
+            .theme
+            .colors(&self.store.prefs.custom_theme)
+    }
+
     pub fn theme(&self) -> GitTheme {
-        GitTheme::for_mode(self.is_dark())
+        match self.theme_colors() {
+            Some(colors) => GitTheme::for_colors(&colors),
+            None => GitTheme::for_mode(self.is_dark()),
+        }
+    }
+
+    /// The colours typed into the theme builder, normalised to `#RRGGBB`.
+    pub fn theme_draft(&self) -> ThemeColors {
+        let clean = |edit: &TextEdit| edit.text.trim().to_uppercase();
+        ThemeColors {
+            background: clean(&self.theme_background),
+            surface: clean(&self.theme_surface),
+            text: clean(&self.theme_text),
+            primary: clean(&self.theme_primary),
+            accent: clean(&self.theme_accent),
+        }
+    }
+
+    /// Copies the saved Custom theme into the builder's drafts.
+    pub fn load_theme_draft(&mut self) {
+        let theme = self.store.prefs.custom_theme.clone();
+        self.theme_background.replace_text(theme.background);
+        self.theme_surface.replace_text(theme.surface);
+        self.theme_text.replace_text(theme.text);
+        self.theme_primary.replace_text(theme.primary);
+        self.theme_accent.replace_text(theme.accent);
+    }
+
+    /// Copies the saved Custom editor and shell commands into the Integrations drafts.
+    pub fn load_integration_drafts(&mut self) {
+        let editor = self.store.prefs.custom_editor_command.clone();
+        let shell = self.store.prefs.custom_shell_command.clone();
+        self.custom_editor_draft.replace_text(editor);
+        self.custom_shell_draft.replace_text(shell);
+    }
+
+    /// Lists the Custom editor and shell beside the detected apps, so `selected_editor` and
+    /// `selected_shell` find them and launching works as for any app. An empty command is still
+    /// listed: launching then says what to fill in.
+    pub fn sync_custom_apps(&mut self) {
+        let editor_command = self.store.prefs.custom_editor_command.clone();
+        self.editors
+            .retain(|editor| editor.id != persist::CUSTOM_APP_ID);
+        self.editors.push(ExternalEditor {
+            id: persist::CUSTOM_APP_ID.into(),
+            name: "Custom".into(),
+            command: editor_command,
+            bundle_id: None,
+        });
+
+        let shell_command = self.store.prefs.custom_shell_command.clone();
+        self.shells
+            .retain(|shell| shell.id != persist::CUSTOM_APP_ID);
+        self.shells.push(ExternalShell {
+            id: persist::CUSTOM_APP_ID.into(),
+            name: "Custom".into(),
+            command: shell_command,
+        });
     }
 
     pub fn selected_repo(&self) -> Option<&Repository> {
@@ -1077,6 +1164,17 @@ impl AppState {
         if self.toasts.len() > 4 {
             self.toasts.remove(0);
         }
+    }
+
+    /// Starts the confetti burst for a successful commit or push, unless the user has turned it off.
+    pub fn celebrate(&mut self) {
+        if !self.store.prefs.celebration_animations {
+            return;
+        }
+        self.celebration = Some(crate::celebration::Celebration {
+            started_at: self.clock_secs,
+            seed: (self.clock_secs * 1000.0) as u32 ^ (self.next_toast_id as u32),
+        });
     }
 
     pub fn save_prefs(&self) {
@@ -1391,6 +1489,7 @@ impl AppState {
             self.commit_description.clear();
             self.amend_mode = false;
             self.push_toast("Committed changes", false);
+            self.celebrate();
             return;
         }
         self.send_bg(BgCommand::CreateCommit { repo_path, req });

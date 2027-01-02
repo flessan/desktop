@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -27,16 +28,65 @@ private val accents = mapOf(
     "TEAL" to Color(0xFF147D82),
 )
 
+/** Whether the app renders dark. Shared by the theme and the status bar icons, so they always agree. */
+fun AppPreferences.isDarkTheme(systemDark: Boolean): Boolean {
+    themeMode.colors(customTheme)?.let { return it.background.toComposeColor().isDarkBackground() }
+    return when (themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        else -> true
+    }
+}
+
+/** `#RRGGBB` to an opaque Compose colour. Call only on a validated value. */
+fun String.toComposeColor(): Color = Color(("FF" + drop(1)).toLong(16))
+
+/** True when white text reads better than black on this colour, judged by WCAG contrast. */
+fun Color.isDarkBackground(): Boolean {
+    val lum = relativeLuminance()
+    val againstWhite = 1.05f / (lum + 0.05f)
+    val againstBlack = (lum + 0.05f) / 0.05f
+    return againstWhite > againstBlack
+}
+
+/** WCAG relative luminance, 0 for black to 1 for white, from the sRGB channels. */
+private fun Color.relativeLuminance(): Float {
+    fun linear(channel: Float): Float =
+        if (channel <= 0.03928f) channel / 12.92f else Math.pow(((channel + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
+    return 0.2126f * linear(red) + 0.7152f * linear(green) + 0.0722f * linear(blue)
+}
+
+/** The Material scheme for a named theme: the fixed palette, with Material's base for dark or light. */
+private fun themedScheme(colors: ThemeColors, dark: Boolean): ColorScheme {
+    val background = colors.background.toComposeColor()
+    val surface = colors.surface.toComposeColor()
+    val text = colors.text.toComposeColor()
+    val primary = colors.primary.toComposeColor()
+    val accent = colors.accent.toComposeColor()
+    val base = if (dark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = primary,
+        onPrimary = if (primary.isDarkBackground()) Color.White else Color.Black,
+        secondary = accent,
+        onSecondary = if (accent.isDarkBackground()) Color.White else Color.Black,
+        background = background,
+        onBackground = text,
+        surface = surface,
+        onSurface = text,
+        surfaceVariant = surface,
+        onSurfaceVariant = text.copy(alpha = 0.75f),
+        outline = text.copy(alpha = 0.45f),
+    )
+}
+
 @Composable
 fun FlessanTheme(preferences: AppPreferences, content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val dark = when (preferences.themeMode) {
-        ThemeMode.SYSTEM -> isSystemInDarkTheme()
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-    }
+    val named = preferences.themeMode.colors(preferences.customTheme)
+    val dark = preferences.isDarkTheme(isSystemInDarkTheme())
     val accent = accents[preferences.accentColor] ?: accents.getValue("BLUE")
     val colorScheme = when {
+        named != null -> themedScheme(named, dark)
         preferences.dynamicColor && Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(context).copy(
             primary = if (preferences.highContrast) Color.White else accent,
             onPrimary = if (preferences.highContrast) Color.Black else Color.White,

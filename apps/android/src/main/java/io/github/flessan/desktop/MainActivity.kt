@@ -27,11 +27,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val state = viewModel.uiState.collectAsState().value
             val systemDarkTheme = isSystemInDarkTheme()
-            val darkTheme = when (state.preferences.themeMode) {
-                ThemeMode.SYSTEM -> systemDarkTheme
-                ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
-            }
+            val darkTheme = state.preferences.isDarkTheme(systemDarkTheme)
             LaunchedEffect(darkTheme) {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
                     isAppearanceLightStatusBars = !darkTheme

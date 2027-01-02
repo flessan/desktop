@@ -2,7 +2,7 @@
 //! poured into GitHub Desktop 3.6.3's exact layout metrics, plus the shared flat primitives
 //! (buttons, checkbox, fields, badges, hairlines) every pane builds from.
 
-use git_core::{CheckStatus, FileStatusKind};
+use git_core::{CheckStatus, FileStatusKind, ThemeColors};
 use rune::{
     Color, Cursor, Curve, Easing, El, Icon, Spring, TextEdit, TextStyle, Tx, col, el, icon, row,
     text, text_input,
@@ -371,9 +371,88 @@ pub struct GitTheme {
     pub suggested_bg: Color,
 }
 
+/// WCAG contrast ratio between two colours, from 1 (identical) to 21 (black on white).
+pub fn contrast_ratio(a: Color, b: Color) -> f32 {
+    let (la, lb) = (a.luminance(), b.luminance());
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+/// Black or white, whichever reads better on `background`.
+fn on_color(background: Color) -> Color {
+    if contrast_ratio(Color::WHITE, background) >= contrast_ratio(Color::BLACK, background) {
+        Color::WHITE
+    } else {
+        Color::BLACK
+    }
+}
+
+/// True when white text reads better than black on `color`, so the colour is a dark background.
+pub fn is_dark_color(color: Color) -> bool {
+    contrast_ratio(Color::WHITE, color) > contrast_ratio(Color::BLACK, color)
+}
+
+/// [`is_dark_color`] for a `#RRGGBB` string; an unreadable string counts as light.
+pub fn is_dark_hex(value: &str) -> bool {
+    rune::color::hex(value).is_some_and(is_dark_color)
+}
+
 impl GitTheme {
     pub fn for_mode(dark: bool) -> Self {
         Self::from_rune(dark)
+    }
+
+    /// A theme built from the five colour tokens. The base mode (dark or light) follows the
+    /// background; the surfaces, text, primary and accent come from the tokens. Diff, status and
+    /// syntax colours stay Rune's, so they keep their meaning on every background.
+    pub fn for_colors(colors: &ThemeColors) -> Self {
+        let parse = |value: &str| rune::color::hex(value).unwrap_or(Color::BLACK);
+        let bg = parse(&colors.background);
+        let surface = parse(&colors.surface);
+        let text = parse(&colors.text);
+        let primary = parse(&colors.primary);
+        let accent = parse(&colors.accent);
+
+        let mut t = Self::for_mode(is_dark_color(bg));
+        t.bg = bg;
+        t.box_bg = bg;
+        t.box_alt_bg = surface;
+        t.box_hover_bg = bg.mix(text, 0.06);
+        t.box_selected_bg = surface;
+        t.box_selected_active_bg = primary;
+        t.raised_bg = surface;
+        t.hover_overlay = text.alpha(0.08);
+        t.border = text.mix(bg, 0.82);
+        t.border_muted = text.mix(bg, 0.9);
+        t.border_contrast = text.mix(bg, 0.6);
+        t.focus = accent;
+        t.text = text;
+        t.text_secondary = text.mix(bg, 0.3);
+        t.text_muted = text.mix(bg, 0.5);
+        t.text_on_accent = on_color(primary);
+        t.link = accent;
+        t.toolbar_bg = surface;
+        t.toolbar_border = t.border;
+        t.toolbar_hover_bg = surface.mix(text, 0.08);
+        t.toolbar_active_bg = bg;
+        t.toolbar_active_text = text;
+        t.toolbar_text = text;
+        t.toolbar_secondary = t.text_secondary;
+        t.toolbar_badge_bg = surface;
+        t.tab_bg = bg;
+        t.tab_hover_bg = t.box_hover_bg;
+        t.tab_active_bar = accent;
+        t.tab_count_bg = surface;
+        t.accent = primary;
+        t.accent_hover = primary.mix(text, 0.12);
+        t.secondary_btn_bg = surface;
+        t.secondary_btn_hover_bg = surface.mix(text, 0.08);
+        t.diff_bg = bg;
+        t.diff_gutter_bg = bg;
+        t.diff_line_num = t.text_muted;
+        t.diff_selected_bar = primary;
+        t.badge_bg = surface;
+        t.badge_text = text;
+        t
     }
 
     /// Both appearances come from the same Rune tokens; only which layer plays which
@@ -1054,4 +1133,53 @@ pub fn sidebar_divider(t: &GitTheme) -> El {
 /// Crisp 1px vertical hairline.
 pub fn v_divider(t: &GitTheme) -> El {
     el().w(1.0).h_full().fill(t.border)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use git_core::ThemePreference;
+
+    const NAMED: [ThemePreference; 7] = [
+        ThemePreference::Nord,
+        ThemePreference::Dracula,
+        ThemePreference::SolarizedDark,
+        ThemePreference::SolarizedLight,
+        ThemePreference::GruvboxDark,
+        ThemePreference::HighContrast,
+        ThemePreference::Custom,
+    ];
+
+    #[test]
+    fn built_in_themes_keep_body_text_and_buttons_readable() {
+        for theme in NAMED {
+            let colors = theme
+                .colors(&ThemeColors::default())
+                .expect("named themes have colours");
+            let t = GitTheme::for_colors(&colors);
+            assert!(
+                contrast_ratio(t.text, t.bg) >= 4.5,
+                "{theme:?}: text on background is below 4.5:1"
+            );
+            assert!(
+                contrast_ratio(t.text_on_accent, t.accent) >= 4.5,
+                "{theme:?}: button text on primary is below 4.5:1"
+            );
+        }
+    }
+
+    #[test]
+    fn dark_and_light_classification_follows_the_background() {
+        assert!(is_dark_hex("#2E3440"));
+        assert!(is_dark_hex("#000000"));
+        assert!(!is_dark_hex("#FDF6E3"));
+        assert!(!is_dark_hex("#FFFFFF"));
+        assert!(!is_dark_hex("not a colour"));
+    }
+
+    #[test]
+    fn contrast_ratio_matches_wcag_extremes() {
+        assert!((contrast_ratio(Color::BLACK, Color::WHITE) - 21.0).abs() < 0.01);
+        assert!((contrast_ratio(Color::WHITE, Color::WHITE) - 1.0).abs() < 0.01);
+    }
 }

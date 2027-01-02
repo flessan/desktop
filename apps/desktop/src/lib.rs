@@ -1,5 +1,6 @@
 //! flessan/desktop - A blazing-fast native Rune recreation of GitHub Desktop 3.6.3.
 
+mod celebration;
 mod changes;
 mod dialogs;
 mod diff_view;
@@ -1026,6 +1027,9 @@ fn desktop_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     if let Some(menu) = dialogs::context_menu_overlay(s, &t) {
         root = root.child(menu);
     }
+    if let Some(confetti) = celebration::overlay(s, &t) {
+        root = root.child(confetti);
+    }
     if let Some(toasts) = dialogs::toast_overlay(s, &t) {
         root = root.child(toasts);
     }
@@ -1422,6 +1426,9 @@ fn mobile_view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     }
     if let Some(menu) = dialogs::context_menu_overlay(s, &t) {
         root = root.child(menu);
+    }
+    if let Some(confetti) = celebration::overlay(s, &t) {
+        root = root.child(confetti);
     }
     if let Some(toasts) = dialogs::toast_overlay(s, &t) {
         root = root.child(toasts);

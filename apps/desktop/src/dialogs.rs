@@ -127,6 +127,9 @@ fn close_button(t: &GitTheme) -> El {
     })
 }
 
+/// Returns the text field a control edits, so one control can serve several fields.
+type FieldAccess = fn(&mut AppState) -> &mut TextEdit;
+
 fn form_field(t: &GitTheme, label: &str, control: El) -> El {
     col()
         .w_full()
@@ -3453,11 +3456,13 @@ fn preferences(s: &AppState, t: &GitTheme, tab: SettingsTab) -> El {
             for editor in &s.editors {
                 let id = editor.id.clone();
                 let selected = s.store.prefs.selected_editor_id == editor.id;
+                let hint = (editor.id == persist::CUSTOM_APP_ID && !editor.command.is_empty())
+                    .then(|| editor.command.clone());
                 column = column.child(radio_row(
                     t,
                     &format!("editor-{id}"),
                     editor.name.clone(),
-                    None,
+                    hint,
                     selected,
                     move |s: &mut AppState| {
                         s.store.prefs.selected_editor_id = id.clone();
@@ -3466,6 +3471,7 @@ fn preferences(s: &AppState, t: &GitTheme, tab: SettingsTab) -> El {
                 ));
             }
             column = column
+                .child(custom_app_form(t, s, true))
                 .child(h_divider_keyed(t, "prefs-editor-divider"))
                 .child(text("Shell").font(FONT_UI_SEMIBOLD).color(t.text));
             if s.shells.is_empty() {
@@ -3474,11 +3480,13 @@ fn preferences(s: &AppState, t: &GitTheme, tab: SettingsTab) -> El {
             for shell in &s.shells {
                 let id = shell.id.clone();
                 let selected = s.store.prefs.selected_shell_id == shell.id;
+                let hint = (shell.id == persist::CUSTOM_APP_ID && !shell.command.is_empty())
+                    .then(|| shell.command.clone());
                 column = column.child(radio_row(
                     t,
                     &format!("shell-{id}"),
                     shell.name.clone(),
-                    None,
+                    hint,
                     selected,
                     move |s: &mut AppState| {
                         s.store.prefs.selected_shell_id = id.clone();
@@ -3486,7 +3494,7 @@ fn preferences(s: &AppState, t: &GitTheme, tab: SettingsTab) -> El {
                     },
                 ));
             }
-            column
+            column.child(custom_app_form(t, s, false))
         }
         SettingsTab::Git => {
             let default_branch = s.store.prefs.default_branch_name.clone();
@@ -3523,21 +3531,67 @@ fn preferences(s: &AppState, t: &GitTheme, tab: SettingsTab) -> El {
         }
         SettingsTab::Appearance => {
             let current = s.store.prefs.theme;
+            let custom = s.store.prefs.custom_theme.clone();
             col()
                 .w_full()
                 .gap(12.0)
                 .child(section_title(t, "Theme"))
-                .child(
-                    row()
-                        .w_full()
-                        .gap(12.0)
-                        .child(theme_card(t, "Dark", ThemePreference::Dark, current))
-                        .child(theme_card(t, "Light", ThemePreference::Light, current))
-                        .child(theme_card(t, "System", ThemePreference::System, current)),
-                )
+                .child(theme_row(
+                    t,
+                    current,
+                    &custom,
+                    &[
+                        ("Dark", ThemePreference::Dark),
+                        ("Light", ThemePreference::Light),
+                        ("System", ThemePreference::System),
+                    ],
+                ))
+                .child(theme_row(
+                    t,
+                    current,
+                    &custom,
+                    &[
+                        ("Nord", ThemePreference::Nord),
+                        ("Dracula", ThemePreference::Dracula),
+                        ("Solarized Dark", ThemePreference::SolarizedDark),
+                    ],
+                ))
+                .child(theme_row(
+                    t,
+                    current,
+                    &custom,
+                    &[
+                        ("Solarized Light", ThemePreference::SolarizedLight),
+                        ("Gruvbox Dark", ThemePreference::GruvboxDark),
+                        ("High Contrast", ThemePreference::HighContrast),
+                    ],
+                ))
+                .child(theme_row(
+                    t,
+                    current,
+                    &custom,
+                    &[("Custom", ThemePreference::Custom)],
+                ))
                 .child(hint_text(
                     t,
                     "System follows your computer's appearance and switches with it.",
+                ))
+                .child(h_divider_keyed(t, "prefs-theme-divider"))
+                .child(theme_builder(t, s))
+                .child(h_divider_keyed(t, "prefs-celebration-divider"))
+                .child(checkbox_row(
+                    t,
+                    "prefs-celebration",
+                    "Celebration animations",
+                    s.store.prefs.celebration_animations,
+                    |s: &mut AppState| {
+                        s.store.prefs.celebration_animations = !s.store.prefs.celebration_animations;
+                        s.save_prefs();
+                    },
+                ))
+                .child(hint_text(
+                    t,
+                    "Confetti after a successful commit or push. Turn it off for a quieter interface.",
                 ))
         }
         SettingsTab::Prompts => col()
@@ -3868,17 +3922,15 @@ fn secret_box(
 
 /// GitHub Desktop's appearance picker, in Rune's flat style: a miniature of the app drawn in
 /// that theme's own tokens (System shows dark and light side by side), a radio and a label.
-fn theme_card(t: &GitTheme, label: &str, target: ThemePreference, current: ThemePreference) -> El {
+fn theme_card(
+    t: &GitTheme,
+    label: &str,
+    target: ThemePreference,
+    current: ThemePreference,
+    custom: &ThemeColors,
+) -> El {
     let selected = target == current;
-    let preview = match target {
-        ThemePreference::Dark => mini_app(&GitTheme::for_mode(true)),
-        ThemePreference::Light => mini_app(&GitTheme::for_mode(false)),
-        ThemePreference::System => row()
-            .w_full()
-            .h_full()
-            .child(mini_app(&GitTheme::for_mode(true)).w_frac(0.5))
-            .child(mini_app(&GitTheme::for_mode(false)).w_frac(0.5)),
-    };
+    let preview = theme_preview(target, custom);
     let frame = col()
         .w_full()
         .h(96.0)
@@ -3908,7 +3960,10 @@ fn theme_card(t: &GitTheme, label: &str, target: ThemePreference, current: Theme
                 .child(preview),
         );
     col()
-        .key(format!("prefs-theme-{}", label.to_lowercase()))
+        .key(format!(
+            "prefs-theme-{}",
+            label.to_lowercase().replace(' ', "-")
+        ))
         .grow(1.0)
         .min_w(0.0)
         .gap(8.0)
@@ -3930,6 +3985,344 @@ fn theme_card(t: &GitTheme, label: &str, target: ThemePreference, current: Theme
                         .color(t.text),
                 ),
         )
+}
+
+/// One row of theme cards, three to a row. A short row is padded so its cards keep their width.
+fn theme_row(
+    t: &GitTheme,
+    current: ThemePreference,
+    custom: &ThemeColors,
+    specs: &[(&str, ThemePreference)],
+) -> El {
+    let mut line = row().w_full().gap(12.0);
+    for (label, target) in specs {
+        line = line.child(theme_card(t, label, *target, current, custom));
+    }
+    for _ in specs.len()..3 {
+        line = line.child(el().grow(1.0).min_w(0.0));
+    }
+    line
+}
+
+/// The miniature app for a theme: Dark, Light and System use Rune's palettes, the rest use their
+/// own tokens (Custom uses the saved palette).
+fn theme_preview(target: ThemePreference, custom: &ThemeColors) -> El {
+    match target {
+        ThemePreference::Dark => mini_app(&GitTheme::for_mode(true)),
+        ThemePreference::Light => mini_app(&GitTheme::for_mode(false)),
+        ThemePreference::System => row()
+            .w_full()
+            .h_full()
+            .child(mini_app(&GitTheme::for_mode(true)).w_frac(0.5))
+            .child(mini_app(&GitTheme::for_mode(false)).w_frac(0.5)),
+        named => {
+            let colors = named.colors(custom).unwrap_or_default();
+            mini_app(&GitTheme::for_colors(&colors))
+        }
+    }
+}
+
+fn theme_bg_edit(s: &mut AppState) -> &mut TextEdit {
+    &mut s.theme_background
+}
+
+fn theme_surface_edit(s: &mut AppState) -> &mut TextEdit {
+    &mut s.theme_surface
+}
+
+fn theme_text_edit(s: &mut AppState) -> &mut TextEdit {
+    &mut s.theme_text
+}
+
+fn theme_primary_edit(s: &mut AppState) -> &mut TextEdit {
+    &mut s.theme_primary
+}
+
+fn theme_accent_edit(s: &mut AppState) -> &mut TextEdit {
+    &mut s.theme_accent
+}
+
+/// The Custom theme builder: five colour tokens with swatches, a live preview, and Save.
+fn theme_builder(t: &GitTheme, s: &AppState) -> El {
+    let draft = s.theme_draft();
+    let all_valid = draft.is_valid();
+    let tokens: [(&str, &str, &TextEdit, FieldAccess, &str); 5] = [
+        (
+            "Background",
+            "prefs-theme-background",
+            &s.theme_background,
+            theme_bg_edit,
+            &draft.background,
+        ),
+        (
+            "Surface",
+            "prefs-theme-surface",
+            &s.theme_surface,
+            theme_surface_edit,
+            &draft.surface,
+        ),
+        (
+            "Text",
+            "prefs-theme-text",
+            &s.theme_text,
+            theme_text_edit,
+            &draft.text,
+        ),
+        (
+            "Primary",
+            "prefs-theme-primary",
+            &s.theme_primary,
+            theme_primary_edit,
+            &draft.primary,
+        ),
+        (
+            "Accent",
+            "prefs-theme-accent",
+            &s.theme_accent,
+            theme_accent_edit,
+            &draft.accent,
+        ),
+    ];
+    let mut column = col()
+        .w_full()
+        .gap(10.0)
+        .child(section_title(t, "Custom theme"))
+        .child(hint_text(
+            t,
+            "Set five colours as #RRGGBB. Primary fills buttons and selected rows; accent marks links and focus.",
+        ));
+    for (label, key, edit, access, value) in tokens {
+        column = column.child(color_token_field(t, key, label, edit, access, value));
+    }
+    let preview = if all_valid {
+        col()
+            .w_full()
+            .h(132.0)
+            .radius(RADIUS)
+            .clip_rounded(RADIUS)
+            .border(1.0, t.border)
+            .child(mini_app(&GitTheme::for_colors(&draft)))
+    } else {
+        col()
+            .w_full()
+            .h(132.0)
+            .radius(RADIUS)
+            .border(1.0, t.border)
+            .center()
+            .child(hint_text(
+                t,
+                "The preview appears when all five colours are valid.",
+            ))
+    };
+    column.child(preview).child(
+        row()
+            .w_full()
+            .gap(8.0)
+            .child(theme::primary_button(
+                t,
+                "prefs-theme-save",
+                "Save theme",
+                all_valid,
+                |s: &mut AppState, _tx: &mut rune::Tx| {
+                    let colors = s.theme_draft();
+                    if !colors.is_valid() {
+                        s.push_toast("Use #RRGGBB colours for all five tokens.", true);
+                        return;
+                    }
+                    s.store.prefs.custom_theme = colors;
+                    s.store.prefs.theme = ThemePreference::Custom;
+                    s.save_prefs();
+                    s.push_toast("Custom theme saved", false);
+                },
+            ))
+            .child(theme::secondary_button(
+                t,
+                "prefs-theme-reset",
+                "Reset colours",
+                true,
+                |s: &mut AppState, _tx: &mut rune::Tx| {
+                    let defaults = ThemeColors::default();
+                    s.theme_background.replace_text(defaults.background);
+                    s.theme_surface.replace_text(defaults.surface);
+                    s.theme_text.replace_text(defaults.text);
+                    s.theme_primary.replace_text(defaults.primary);
+                    s.theme_accent.replace_text(defaults.accent);
+                },
+            )),
+    )
+}
+
+/// One colour token: a swatch of the typed colour, the hex field, and an error when it is not
+/// `#RRGGBB`.
+fn color_token_field(
+    t: &GitTheme,
+    key: &str,
+    label: &str,
+    edit: &TextEdit,
+    access: FieldAccess,
+    value: &str,
+) -> El {
+    let valid = is_hex_color(value);
+    let swatch = el()
+        .w(28.0)
+        .h(28.0)
+        .radius(RADIUS_SM)
+        .border(1.0, t.border_contrast)
+        .fill(if valid {
+            rune::color::hex(value).unwrap_or(t.border)
+        } else {
+            t.border
+        });
+    let field = form_field(
+        t,
+        label,
+        row().w_full().gap(8.0).center_y().child(swatch).child(
+            theme::input_box(t, key, edit, "#RRGGBB", access)
+                .grow(1.0)
+                .min_w(0.0),
+        ),
+    );
+    let mut column = col().w_full().gap(4.0).child(field);
+    if !valid {
+        column = column.child(
+            text("Use a #RRGGBB colour, such as #1E2A38.")
+                .font(FONT_SM)
+                .color(t.danger)
+                .wrap(),
+        );
+    }
+    column
+}
+
+fn custom_editor_edit(s: &mut AppState) -> &mut TextEdit {
+    &mut s.custom_editor_draft
+}
+
+fn custom_shell_edit(s: &mut AppState) -> &mut TextEdit {
+    &mut s.custom_shell_draft
+}
+
+/// The command line of a Custom editor or shell, as the file picker returns it. A path with
+/// spaces is quoted, so it parses back as one program.
+fn command_for_path(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    if text.contains(char::is_whitespace) {
+        format!("\"{text}\"")
+    } else {
+        text.into_owned()
+    }
+}
+
+/// Saves the Custom editor or shell command after checking it. Selects the Custom app when the
+/// command is not empty.
+fn save_custom_app(s: &mut AppState, editor: bool) {
+    let draft = if editor {
+        s.custom_editor_draft.text.trim().to_string()
+    } else {
+        s.custom_shell_draft.text.trim().to_string()
+    };
+    if !draft.is_empty()
+        && let Err(message) = persist::check_custom_command(&draft)
+    {
+        s.push_toast(message, true);
+        return;
+    }
+    if editor {
+        s.store.prefs.custom_editor_command = draft.clone();
+        if !draft.is_empty() {
+            s.store.prefs.selected_editor_id = persist::CUSTOM_APP_ID.into();
+        }
+    } else {
+        s.store.prefs.custom_shell_command = draft.clone();
+        if !draft.is_empty() {
+            s.store.prefs.selected_shell_id = persist::CUSTOM_APP_ID.into();
+        }
+    }
+    s.save_prefs();
+    s.sync_custom_apps();
+    s.push_toast(
+        if editor {
+            "Custom editor saved"
+        } else {
+            "Custom shell saved"
+        },
+        false,
+    );
+}
+
+/// The command field for the Custom editor or shell, with Choose… (on desktop), a live parse
+/// check, and Save. Launch failures are reported as toasts.
+fn custom_app_form(t: &GitTheme, s: &AppState, editor: bool) -> El {
+    let (prefix, draft, access, placeholder, hint): (&str, &TextEdit, FieldAccess, &str, &str) =
+        if editor {
+            (
+                "custom-editor",
+                &s.custom_editor_draft,
+                custom_editor_edit,
+                "code, or C:\\Program Files\\Editor\\editor.exe",
+                "The repository path, or the changed file, is added as the last argument.",
+            )
+        } else {
+            (
+                "custom-shell",
+                &s.custom_shell_draft,
+                custom_shell_edit,
+                "wt, or /usr/bin/alacritty",
+                "Opens in the repository folder.",
+            )
+        };
+    let typed = draft.text.trim();
+    let problem = if typed.is_empty() {
+        None
+    } else {
+        persist::parse_command_line(typed).err()
+    };
+
+    let line = row().w_full().gap(8.0).center_y().child(
+        theme::input_box(t, format!("{prefix}-command"), draft, placeholder, access)
+            .grow(1.0)
+            .min_w(0.0),
+    );
+    #[cfg(not(target_os = "android"))]
+    let line = line.child(theme::secondary_button(
+        t,
+        format!("{prefix}-choose"),
+        "Choose…",
+        true,
+        move |_s: &mut AppState, tx: &mut rune::Tx| {
+            tx.open_file(
+                FileDialogOptions {
+                    title: "Choose an app".into(),
+                    ..Default::default()
+                },
+                move |s: &mut AppState, result, _| match result {
+                    Ok(Some(path)) => {
+                        access(s).replace_text(command_for_path(&path));
+                    }
+                    Ok(None) => {}
+                    Err(err) => tracing::warn!(%err, "failed to choose app"),
+                },
+            );
+        },
+    ));
+
+    let valid = problem.is_none();
+    let mut column = col()
+        .w_full()
+        .gap(6.0)
+        .key(format!("{prefix}-form"))
+        .child(form_field(t, "Custom command", line));
+    column = match problem {
+        Some(message) => column.child(text(message).font(FONT_SM).color(t.danger).wrap()),
+        None => column.child(hint_text(t, hint)),
+    };
+    column.child(row().w_full().child(theme::primary_button(
+        t,
+        format!("{prefix}-save"),
+        "Save",
+        valid,
+        move |s: &mut AppState, _tx: &mut rune::Tx| save_custom_app(s, editor),
+    )))
 }
 
 /// A tiny GitHub Desktop: toolbar, sidebar with a selected row, and a diff with an added and

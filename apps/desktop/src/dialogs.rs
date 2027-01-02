@@ -127,6 +127,9 @@ fn close_button(t: &GitTheme) -> El {
     })
 }
 
+/// Returns the text field a control edits, so one control can serve several fields.
+type FieldAccess = fn(&mut AppState) -> &mut TextEdit;
+
 fn form_field(t: &GitTheme, label: &str, control: El) -> El {
     col()
         .w_full()
@@ -4028,13 +4031,7 @@ fn theme_accent_edit(s: &mut AppState) -> &mut TextEdit {
 fn theme_builder(t: &GitTheme, s: &AppState) -> El {
     let draft = s.theme_draft();
     let all_valid = draft.is_valid();
-    let tokens: [(
-        &str,
-        &str,
-        &TextEdit,
-        fn(&mut AppState) -> &mut TextEdit,
-        &str,
-    ); 5] = [
+    let tokens: [(&str, &str, &TextEdit, FieldAccess, &str); 5] = [
         (
             "Background",
             "prefs-theme-background",
@@ -4147,7 +4144,7 @@ fn color_token_field(
     key: &str,
     label: &str,
     edit: &TextEdit,
-    access: fn(&mut AppState) -> &mut TextEdit,
+    access: FieldAccess,
     value: &str,
 ) -> El {
     let valid = is_hex_color(value);
@@ -4241,29 +4238,24 @@ fn save_custom_app(s: &mut AppState, editor: bool) {
 /// The command field for the Custom editor or shell, with Choose… (on desktop), a live parse
 /// check, and Save. Launch failures are reported as toasts.
 fn custom_app_form(t: &GitTheme, s: &AppState, editor: bool) -> El {
-    let (prefix, draft, access, placeholder, hint): (
-        &str,
-        &TextEdit,
-        fn(&mut AppState) -> &mut TextEdit,
-        &str,
-        &str,
-    ) = if editor {
-        (
-            "custom-editor",
-            &s.custom_editor_draft,
-            custom_editor_edit,
-            "code, or C:\\Program Files\\Editor\\editor.exe",
-            "The repository path, or the changed file, is added as the last argument.",
-        )
-    } else {
-        (
-            "custom-shell",
-            &s.custom_shell_draft,
-            custom_shell_edit,
-            "wt, or /usr/bin/alacritty",
-            "Opens in the repository folder.",
-        )
-    };
+    let (prefix, draft, access, placeholder, hint): (&str, &TextEdit, FieldAccess, &str, &str) =
+        if editor {
+            (
+                "custom-editor",
+                &s.custom_editor_draft,
+                custom_editor_edit,
+                "code, or C:\\Program Files\\Editor\\editor.exe",
+                "The repository path, or the changed file, is added as the last argument.",
+            )
+        } else {
+            (
+                "custom-shell",
+                &s.custom_shell_draft,
+                custom_shell_edit,
+                "wt, or /usr/bin/alacritty",
+                "Opens in the repository folder.",
+            )
+        };
     let typed = draft.text.trim();
     let problem = if typed.is_empty() {
         None

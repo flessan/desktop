@@ -559,12 +559,12 @@ fn spawn_custom(command: &str, target: Option<&Path>, cwd: Option<&Path>) -> Res
         .is_some_and(|ext| ext.eq_ignore_ascii_case("cmd") || ext.eq_ignore_ascii_case("bat"));
     let mut process = if cfg!(windows) && is_batch_script {
         let mut shell = Command::new("cmd");
-        shell.arg("/C").arg(&program);
+        shell.arg("/C").arg(program);
         shell
     } else {
-        Command::new(&program)
+        Command::new(program)
     };
-    process.args(&line.args);
+    process.args(line.args);
     if let Some(target) = target {
         process.arg(target);
     }

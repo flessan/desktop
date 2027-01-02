@@ -122,8 +122,8 @@ jobs:
         run: |
           for file in android-build-output.txt apps/android/gradle-test-output.txt; do
             [ -f "$file" ] || continue
-            grep -E '^e: |What went wrong|FAILED|^> ' "$file" | sed -E 's#file:///[^ ]*/apps/android/#apps/android/#' | head -40 | while IFS= read -r line; do
-              echo "::error title=Android build or test failure::$line"
+            grep -vE '^> Task|^\s*$' "$file" | grep -E '^e: |^w: |What went wrong|Execution failed|Could not |^> |rror|Exception|FAIL' | head -60 | while IFS= read -r line; do
+              echo "::error title=Android build or test failure::$(echo "$line" | sed -E 's#file:///[^ ]*/apps/android/#apps/android/#' | cut -c1-400)"
             done
           done
           python3 - <<'PY'
@@ -132,6 +132,16 @@ jobs:
           for path in glob.glob('apps/android/build/test-results/testDebugUnitTest/*.xml'):
               for case in ET.parse(path).getroot().iter('testcase'):
                   for failure in list(case.findall('failure')) + list(case.findall('error')):
-                      message = (failure.get('message') or '').replace('\n', ' ')[:300]
+                      message = (failure.get('message') or '').replace('\\n', ' ')[:300]
                       print(f"::error title=Android unit test failed::{case.get('classname')}.{case.get('name')}: {message}")
           PY
+
+      - name: Upload Android build logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-logs
+          path: |
+            android-build-output.txt
+            apps/android/gradle-test-output.txt
+          if-no-files-found: ignore
